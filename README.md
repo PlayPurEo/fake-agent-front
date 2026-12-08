@@ -1,6 +1,8 @@
 # fake-agent-front
 
-`fake-agent` 系统的前端项目，使用 React 19 + Vite 7 + TypeScript。通过 SSE 接收后端的流式输出，并把“思考过程”和“正式回答”分开显示。
+`fake-agent` 系统的前端项目，使用 **React 19 + Vite 7**，纯 JSX，不依赖 TypeScript。通过 SSE 接收后端流式输出，只展示最终回答，并用 Markdown 渲染（支持表格与代码块）。
+
+页面顶部可切换三个场景：对话、用例评审、补充用例。三者分别对应后端三个 SSE 接口。
 
 ## 环境要求
 
@@ -26,7 +28,7 @@ npm install --registry=https://registry.npmmirror.com
 
 ## 后端依赖
 
-前端开发服务器会在 `vite.config.ts` 中把 `/api` 代理到 `http://127.0.0.1:8080`，所以启动前端前请先启动后端：
+前端开发服务器会在 `vite.config.js` 中把 `/api` 代理到 `http://127.0.0.1:8080`，所以启动前端前请先启动后端：
 
 ```bash
 cd ../fake-agent
@@ -51,6 +53,6 @@ npm run preview
 - 用例评审：`POST /api/case-review/stream`，请求体 `{"caseContent":"...", "requirementContent":"..."}`（需求可选）
 - 补充用例：`POST /api/case-supplement/stream`，请求体 `{"reviewResult":"..."}`
 - 响应类型：`text/event-stream`
-- SSE 事件：`reasoning`（思考过程）、`message`（正式回答）、`done`（结束）
+- SSE 事件：`reasoning`、`message`、`done`；前端只消费 `message`，思考过程不展示
 
-如需修改代理目标，编辑 `vite.config.ts` 中 `server.proxy` 的配置。
+如需修改代理目标，编辑 `vite.config.js` 中 `server.proxy` 的配置。

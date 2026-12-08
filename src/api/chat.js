@@ -1,20 +1,14 @@
-import type { ChatChunk } from '../types';
-
 /**
- * 调用后端 SSE 接口，逐块回调。
+ * 调用后端 SSE 接口，只把正式回答（message 事件）逐块回调。
  *
  * 注意：Spring 5.3 的 ServerSentEvent 写入器在 data: 后不额外加分隔符空格，
  * token 自身的前导空格就是内容的一部分，不能再去掉。
  */
-export async function streamChat(
-  prompt: string,
-  onChunk: (chunk: ChatChunk) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  const response = await fetch('/api/chat/stream', {
+export async function streamChat(endpoint, payload, onToken, signal) {
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify(payload),
     signal,
   });
 
@@ -29,7 +23,7 @@ export async function streamChat(
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
   let event = 'message';
-  let dataLines: string[] = [];
+  let dataLines = [];
 
   const dispatch = () => {
     if (dataLines.length === 0) {
@@ -41,14 +35,10 @@ export async function streamChat(
     const currentEvent = event;
     event = 'message';
 
-    if (data === '[DONE]') {
-      onChunk({ type: 'done', text: '' });
+    if (data === '[DONE]' || currentEvent !== 'message') {
       return;
     }
-    onChunk({
-      type: currentEvent === 'reasoning' ? 'reasoning' : 'message',
-      text: data,
-    });
+    onToken(data);
   };
 
   while (true) {
@@ -56,7 +46,7 @@ export async function streamChat(
     if (done) break;
 
     buffer += decoder.decode(value, { stream: true });
-    let newlineIndex: number;
+    let newlineIndex;
     while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
       const line = buffer.slice(0, newlineIndex).replace(/\r$/, '');
       buffer = buffer.slice(newlineIndex + 1);
@@ -68,7 +58,6 @@ export async function streamChat(
       } else if (line.startsWith('data:')) {
         dataLines.push(line.slice(5));
       }
-      // 注释行（例如 : keep-alive）和其他字段忽略
     }
   }
 
