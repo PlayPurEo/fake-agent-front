@@ -281,13 +281,19 @@ export default function App() {
 
       <section className="main-shell">
         <header className="main-header">
-          <span className="main-title">{config.label}</span>
+          <div className="main-heading">
+            <ScenarioIcon name={config.icon} />
+            <span className="main-title">{config.label}</span>
+          </div>
           <button
-            className="ghost-button"
+            className="new-session"
             type="button"
             onClick={clearConversation}
             disabled={busy || currentMessages.length === 0}
           >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 5v10M5 10h10" />
+            </svg>
             新会话
           </button>
         </header>
@@ -296,7 +302,15 @@ export default function App() {
           <div className={currentMessages.length === 0 ? 'stage-inner is-empty' : 'stage-inner'}>
             {currentMessages.length === 0 ? (
               <div className="empty-state">
-                <h2>{config.title}</h2>
+                <h2 className="empty-title">
+                  {scenario === 'chat' ? (
+                    <>
+                      Fake Agent<span>，Real Talk</span>
+                    </>
+                  ) : (
+                    config.title
+                  )}
+                </h2>
                 {scenario === 'chat' && (
                   <div className="suggestions">
                     {SUGGESTIONS.map((suggestion) => (

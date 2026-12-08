@@ -3,24 +3,24 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --paper: oklch(98.4% 0.006 80);
-  --surface: oklch(99.4% 0.003 80);
-  --ink: oklch(23% 0.016 70);
-  --muted: oklch(53% 0.012 70);
-  --faint: oklch(68% 0.01 70);
-  --line: oklch(89.5% 0.01 70);
-  --line-soft: oklch(93.5% 0.008 70);
+  --paper: oklch(98.7% 0.005 235);
+  --surface: oklch(99.5% 0.003 235);
+  --ink: oklch(23% 0.014 245);
+  --muted: oklch(53% 0.013 245);
+  --faint: oklch(67% 0.011 245);
+  --line: oklch(90% 0.009 240);
+  --line-soft: oklch(93.5% 0.007 240);
   --accent: oklch(48% 0.12 235);
   --accent-deep: oklch(41% 0.13 235);
   --accent-soft: oklch(93.5% 0.035 235);
   --danger: oklch(52% 0.16 25);
   --danger-soft: oklch(96% 0.03 25);
-  --glass: oklch(99% 0.004 80 / 0.62);
+  --glass: oklch(99.4% 0.003 235 / 0.6);
   --glass-edge: oklch(100% 0 0 / 0.9);
   --shadow-glass:
-    0 1px 1px oklch(30% 0.02 70 / 0.04),
-    0 10px 28px -10px oklch(30% 0.02 70 / 0.14),
-    0 30px 60px -28px oklch(30% 0.02 70 / 0.2);
+    0 1px 1px oklch(30% 0.02 240 / 0.04),
+    0 10px 28px -10px oklch(30% 0.02 240 / 0.14),
+    0 30px 60px -28px oklch(30% 0.02 240 / 0.2);
 }
 
 * {
@@ -31,8 +31,7 @@ body {
   margin: 0;
   min-width: 320px;
   background:
-    radial-gradient(880px 520px at 8% -12%, oklch(93% 0.04 235 / 0.5), transparent 62%),
-    radial-gradient(700px 460px at 96% 2%, oklch(94% 0.03 65 / 0.55), transparent 64%),
+    radial-gradient(900px 540px at 22% -18%, oklch(95.5% 0.026 235 / 0.55), transparent 68%),
     var(--paper);
   color: var(--ink);
   font-size: 1rem;
@@ -65,7 +64,7 @@ textarea:focus-visible {
   flex-direction: column;
   min-height: 0;
   padding: 1.5rem 0.85rem 1.25rem;
-  background: oklch(97.2% 0.008 80 / 0.55);
+  background: oklch(97.4% 0.008 240 / 0.5);
 }
 
 .sidebar-brand {
@@ -130,14 +129,14 @@ textarea:focus-visible {
 }
 
 .sidebar-item:hover:not(:disabled) {
-  background: oklch(99% 0.004 80 / 0.8);
+  background: oklch(99.2% 0.004 240 / 0.85);
   color: var(--ink);
 }
 
 .sidebar-item.active {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 1px 2px oklch(30% 0.02 70 / 0.05);
+  box-shadow: 0 1px 2px oklch(30% 0.02 240 / 0.05);
 }
 
 .sidebar-item.active svg {
@@ -170,32 +169,64 @@ textarea:focus-visible {
   padding: 0 clamp(1.25rem, 4vw, 2.75rem);
 }
 
+.main-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--faint);
+}
+
+.main-heading svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .main-title {
   font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--ink);
   letter-spacing: 0.01em;
 }
 
-.ghost-button {
-  padding: 0.3rem 0.6rem;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
+.new-session {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.7rem 0.35rem 0.55rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
   font-size: 0.8125rem;
   cursor: pointer;
-  transition: background 160ms ease-out, color 160ms ease-out, opacity 160ms ease-out;
+  box-shadow: 0 1px 2px oklch(30% 0.02 240 / 0.05);
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out, color 160ms ease-out, opacity 160ms ease-out;
 }
 
-.ghost-button:hover:not(:disabled) {
-  background: oklch(99% 0.004 80 / 0.7);
-  color: var(--ink);
+.new-session svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
 }
 
-.ghost-button:disabled {
-  opacity: 0.35;
+.new-session:hover:not(:disabled) {
+  border-color: oklch(84% 0.018 240);
+  box-shadow: 0 2px 6px oklch(30% 0.02 240 / 0.08);
+}
+
+.new-session:disabled {
+  opacity: 0.45;
   cursor: default;
+  box-shadow: none;
 }
 
 .stage {
@@ -230,15 +261,17 @@ textarea:focus-visible {
   text-align: center;
 }
 
-.empty-state h2 {
+.empty-title {
   margin: 0;
-  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-size: clamp(1.6rem, 2.9vw, 2.25rem);
   font-weight: 600;
   letter-spacing: -0.035em;
-  background: linear-gradient(120deg, var(--ink), oklch(45% 0.06 240));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--ink);
+}
+
+.empty-title span {
+  color: oklch(52% 0.055 240);
+  font-weight: 500;
 }
 
 .suggestions {
@@ -252,7 +285,7 @@ textarea:focus-visible {
   padding: 0.45rem 0.85rem;
   border: 1px solid var(--line-soft);
   border-radius: 999px;
-  background: oklch(99.5% 0.003 80 / 0.7);
+  background: oklch(99.4% 0.003 240 / 0.72);
   color: var(--muted);
   font-size: 0.8125rem;
   cursor: pointer;
@@ -409,7 +442,7 @@ textarea:focus-visible {
   padding: 0.9rem 1rem;
   border: 1px solid var(--line-soft);
   border-radius: 12px;
-  background: oklch(97.5% 0.007 80);
+  background: oklch(97.6% 0.007 240);
   overflow-x: auto;
 }
 
@@ -422,7 +455,7 @@ textarea:focus-visible {
 .markdown-body :not(pre) > code {
   padding: 0.1rem 0.3rem;
   border-radius: 4px;
-  background: oklch(95% 0.01 80);
+  background: oklch(95.5% 0.009 240);
 }
 
 .markdown-body table {
@@ -440,7 +473,7 @@ textarea:focus-visible {
 }
 
 .markdown-body th {
-  background: oklch(96.5% 0.008 80);
+  background: oklch(96.8% 0.007 240);
   font-weight: 500;
 }
 
@@ -671,7 +704,7 @@ textarea:focus-visible {
   }
 
   .sidebar-item,
-  .ghost-button,
+  .new-session,
   .suggestions button,
   .send-button,
   .copy-button,
