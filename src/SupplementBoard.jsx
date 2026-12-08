@@ -179,6 +179,10 @@ export default function SupplementBoard({ text, phase }) {
         <div className="case-empty">评审通过，无需补充用例</div>
       )}
 
+      {items.length === 0 && !generating && !(finished && total === 0) && (
+        <div className="case-empty">未解析到用例内容，可重新发起评审</div>
+      )}
+
       {items.length > 0 && (
         <>
           <div className="case-table-wrap">
