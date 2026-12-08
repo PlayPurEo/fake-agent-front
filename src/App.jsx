@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { streamChat } from './api/chat';
+import SupplementBoard from './SupplementBoard';
 
 const VIEWS = {
   chat: { label: '对话', icon: 'chat' },
@@ -258,14 +259,15 @@ function ReviewView() {
   const bodyRef = useRef(null);
 
   const running = phase === 'reviewing' || phase === 'supplementing';
-  const activeText = tab === 'review' ? reviewText : supplementText;
+  const hasSupplement = phase === 'supplementing' || phase === 'done' || Boolean(supplementText);
 
   useEffect(() => {
+    if (tab !== 'review') return;
     const element = bodyRef.current;
     if (element) {
       element.scrollTop = element.scrollHeight;
     }
-  }, [reviewText, supplementText, tab]);
+  }, [reviewText, tab]);
 
   const stop = () => abortRef.current?.abort();
 
@@ -368,9 +370,9 @@ function ReviewView() {
         <button className="stop-review" type="button" onClick={stop} disabled={!running}>
           停止评审
         </button>
-        {PHASE_LABEL[phase] && (
-          <span className={running ? 'review-status running' : 'review-status'}>
-            {running && <span className="status-dot" aria-hidden="true" />}
+        {phase === 'reviewing' && (
+          <span className="review-status running">
+            <span className="status-dot" aria-hidden="true" />
             {PHASE_LABEL[phase]}
           </span>
         )}
@@ -399,15 +401,20 @@ function ReviewView() {
           </button>
         </div>
 
-        <div className="result-body" ref={bodyRef}>
-          {activeText ? (
-            <div className="markdown-body">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{activeText}</ReactMarkdown>
-              {((tab === 'review' && phase === 'reviewing') ||
-                (tab === 'supplement' && phase === 'supplementing')) && (
-                <span className="stream-caret" aria-hidden="true" />
-              )}
-            </div>
+        <div className={tab === 'supplement' && hasSupplement ? 'result-body flush' : 'result-body'} ref={bodyRef}>
+          {tab === 'review' ? (
+            reviewText ? (
+              <div className="markdown-body">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{reviewText}</ReactMarkdown>
+                {phase === 'reviewing' && <span className="stream-caret" aria-hidden="true" />}
+              </div>
+            ) : (
+              <div className="result-empty" aria-hidden="true">
+                <SparkMark />
+              </div>
+            )
+          ) : hasSupplement ? (
+            <SupplementBoard text={supplementText} phase={phase} />
           ) : (
             <div className="result-empty" aria-hidden="true">
               <SparkMark />
