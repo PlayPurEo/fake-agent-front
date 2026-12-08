@@ -89,6 +89,29 @@ function ScenarioIcon({ name }) {
   );
 }
 
+function BrandMark({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        className="mark-bubble"
+        d="M20 6.7c0-1.5-1.2-2.7-2.7-2.7H6.7C5.2 4 4 5.2 4 6.7v7.1c0 1.5 1.2 2.7 2.7 2.7h1.8v3.2l4-3.2h4.8c1.5 0 2.7-1.2 2.7-2.7z"
+      />
+      <path
+        className="mark-spark"
+        d="M12 6.9l1.15 2.45 2.45 1.15-2.45 1.15L12 14.1l-1.15-2.45L8.4 10.5l2.45-1.15z"
+      />
+    </svg>
+  );
+}
+
+function SparkMark({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3.4l1.85 5.05L18.9 10.3l-5.05 1.85L12 17.2l-1.85-5.05L5.1 10.3l5.05-1.85z" />
+    </svg>
+  );
+}
+
 function createEmptyForm(scenarioKey) {
   const form = {};
   SCENARIOS[scenarioKey].fields.forEach((field) => {
@@ -258,8 +281,13 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <div className="brand-mark" aria-hidden="true">FA</div>
-          <span className="brand-name">Fake Agent</span>
+          <span className="brand-mark">
+            <BrandMark />
+          </span>
+          <span className="brand-text">
+            <span className="brand-name">Fake Agent</span>
+            <span className="brand-tag">Real Talk</span>
+          </span>
         </div>
 
         <nav className="sidebar-nav" aria-label="场景切换">
@@ -332,7 +360,9 @@ export default function App() {
                   {message.role === 'assistant' ? (
                     <>
                       <div className="message-head">
-                        <span className="message-avatar" aria-hidden="true">FA</span>
+                        <span className="message-avatar" aria-hidden="true">
+                          <SparkMark />
+                        </span>
                         <time>{message.time}</time>
                         {message.content && !message.streaming && (
                           <button
