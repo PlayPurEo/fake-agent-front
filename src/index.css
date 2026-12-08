@@ -70,61 +70,14 @@ textarea:focus-visible {
 .sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0 0.45rem 2rem;
-}
-
-.brand-mark {
-  width: 1.7rem;
-  height: 1.7rem;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  border: 1px solid oklch(87% 0.032 238);
-  background: linear-gradient(155deg, oklch(97.4% 0.018 235), oklch(92.8% 0.038 245));
-  color: oklch(48% 0.125 240);
-  box-shadow:
-    inset 0 1px 0 oklch(100% 0 0 / 0.85),
-    0 1px 2px oklch(35% 0.03 240 / 0.06);
-}
-
-.brand-mark svg {
-  width: 1.05rem;
-  height: 1.05rem;
-}
-
-.mark-bubble {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linejoin: round;
-}
-
-.mark-spark {
-  fill: currentColor;
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  padding: 0.15rem 0.6rem 2rem;
 }
 
 .brand-name {
-  font-size: 0.84375rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.018em;
-  color: var(--ink);
-}
-
-.brand-tag {
-  margin-top: 0.1rem;
-  color: var(--faint);
-  font-size: 0.5rem;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  letter-spacing: -0.025em;
+  color: oklch(48% 0.13 240);
 }
 
 .sidebar-nav {
@@ -700,7 +653,7 @@ textarea:focus-visible {
     padding: 0 0 1.75rem;
   }
 
-  .brand-text {
+  .brand-name {
     display: none;
   }
 
