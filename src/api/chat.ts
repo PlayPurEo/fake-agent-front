@@ -3,8 +3,8 @@ import type { ChatChunk } from '../types';
 /**
  * 调用后端 SSE 接口，逐块回调。
  *
- * 注意：data 行在冒号后可能有一个 SSE 分隔符空格，只去掉这一个，
- * 其余前导空格属于模型输出的 token，必须保留。
+ * 注意：Spring 5.3 的 ServerSentEvent 写入器在 data: 后不额外加分隔符空格，
+ * token 自身的前导空格就是内容的一部分，不能再去掉。
  */
 export async function streamChat(
   prompt: string,
@@ -66,7 +66,7 @@ export async function streamChat(
       } else if (line.startsWith('event:')) {
         event = line.slice(6).trim();
       } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).replace(/^ /, ''));
+        dataLines.push(line.slice(5));
       }
       // 注释行（例如 : keep-alive）和其他字段忽略
     }
