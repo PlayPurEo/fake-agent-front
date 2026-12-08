@@ -7,7 +7,7 @@ const SCENARIOS = {
   chat: {
     label: '对话',
     icon: 'chat',
-    title: '与本地模型对话',
+    title: 'Fake Agent',
     endpoint: '/api/chat/stream',
     fields: [
       {
@@ -277,11 +277,6 @@ export default function App() {
             </button>
           ))}
         </nav>
-
-        <div className="sidebar-foot">
-          <span className="engine-dot" aria-hidden="true" />
-          <span>本地推理</span>
-        </div>
       </aside>
 
       <section className="main-shell">
