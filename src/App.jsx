@@ -3,60 +3,12 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { streamChat } from './api/chat';
 
-const SCENARIOS = {
-  chat: {
-    label: '对话',
-    icon: 'chat',
-    title: 'Fake Agent',
-    endpoint: '/api/chat/stream',
-    fields: [
-      {
-        key: 'prompt',
-        placeholder: '和模型说点什么…',
-        rows: 1,
-        required: true,
-      },
-    ],
-  },
-  review: {
-    label: '用例评审',
-    icon: 'review',
-    title: '测试用例评审',
-    endpoint: '/api/case-review/stream',
-    fields: [
-      {
-        key: 'caseContent',
-        label: '用例',
-        placeholder: '粘贴测试用例…',
-        rows: 5,
-        required: true,
-      },
-      {
-        key: 'requirementContent',
-        label: '需求',
-        placeholder: '可选…',
-        rows: 5,
-        required: false,
-      },
-    ],
-  },
-  supplement: {
-    label: '补充用例',
-    icon: 'supplement',
-    title: '补充用例生成',
-    endpoint: '/api/case-supplement/stream',
-    fields: [
-      {
-        key: 'reviewResult',
-        placeholder: '粘贴评审结论…',
-        rows: 5,
-        required: true,
-      },
-    ],
-  },
+const VIEWS = {
+  chat: { label: '对话', icon: 'chat' },
+  review: { label: '用例评审', icon: 'review' },
 };
 
-const SCENARIO_KEYS = Object.keys(SCENARIOS);
+const VIEW_KEYS = Object.keys(VIEWS);
 
 const SUGGESTIONS = [
   '解释一下 SSE 流式输出',
@@ -64,20 +16,20 @@ const SUGGESTIONS = [
   '把这段需求拆成测试点',
 ];
 
+const PHASE_LABEL = {
+  idle: '',
+  reviewing: '评审中',
+  supplementing: '生成补充用例中',
+  done: '已完成',
+  error: '失败',
+};
+
 function ScenarioIcon({ name }) {
   if (name === 'review') {
     return (
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <path d="M3 4.5h14M3 10h14M3 15.5h8" />
         <path d="M14.5 14.2l1.4 1.4 2.1-2.6" />
-      </svg>
-    );
-  }
-  if (name === 'supplement') {
-    return (
-      <svg viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M3.5 3.5h13v13h-13z" />
-        <path d="M10 7v6M7 10h6" />
       </svg>
     );
   }
@@ -97,18 +49,6 @@ function SparkMark({ className }) {
   );
 }
 
-function createEmptyForm(scenarioKey) {
-  const form = {};
-  SCENARIOS[scenarioKey].fields.forEach((field) => {
-    form[field.key] = '';
-  });
-  return form;
-}
-
-function createEmptyMessages() {
-  return { chat: [], review: [], supplement: [] };
-}
-
 function currentTime() {
   return new Date().toLocaleTimeString('zh-CN', {
     hour: '2-digit',
@@ -117,56 +57,21 @@ function currentTime() {
   });
 }
 
-export default function App() {
-  const [scenario, setScenario] = useState('chat');
-  const [forms, setForms] = useState(() => ({
-    chat: createEmptyForm('chat'),
-    review: createEmptyForm('review'),
-    supplement: createEmptyForm('supplement'),
-  }));
-  const [messages, setMessages] = useState(createEmptyMessages);
+function ChatView() {
+  const [prompt, setPrompt] = useState('');
+  const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState(null);
   const abortRef = useRef(null);
   const scrollRef = useRef(null);
 
-  const config = SCENARIOS[scenario];
-  const currentForm = forms[scenario];
-  const currentMessages = messages[scenario];
-
   useEffect(() => {
     const element = scrollRef.current;
     if (element) {
       element.scrollTop = element.scrollHeight;
     }
-  }, [messages, scenario]);
-
-  const updateField = (key, value) => {
-    setForms((previous) => ({
-      ...previous,
-      [scenario]: { ...previous[scenario], [key]: value },
-    }));
-  };
-
-  const switchScenario = (key) => {
-    if (busy) return;
-    setScenario(key);
-    setError('');
-  };
-
-  const clearConversation = () => {
-    if (busy) return;
-    setMessages((previous) => ({ ...previous, [scenario]: [] }));
-    setError('');
-  };
-
-  const applySuggestion = (text) => {
-    setForms((previous) => ({
-      ...previous,
-      chat: { ...previous.chat, prompt: text },
-    }));
-  };
+  }, [messages]);
 
   const copyMessage = async (message) => {
     try {
@@ -178,44 +83,20 @@ export default function App() {
     }
   };
 
-  const stop = () => abortRef.current?.abort();
-
   const submit = async () => {
     if (busy) return;
-
-    const missing = config.fields.find(
-      (field) => field.required && !(currentForm[field.key] || '').trim(),
-    );
-    if (missing) {
-      setError(`缺少${missing.label || '输入内容'}`);
+    if (!prompt.trim()) {
+      setError('缺少输入内容');
       return;
     }
 
-    const payload = {};
-    config.fields.forEach((field) => {
-      payload[field.key] = currentForm[field.key] || '';
-    });
-
-    const userText =
-      scenario === 'chat'
-        ? payload.prompt
-        : config.fields
-            .map((field) => `${field.label}：${payload[field.key] || '（空）'}`)
-            .join('\n\n');
-
     const assistantId = Date.now();
-    setMessages((previous) => ({
+    setMessages((previous) => [
       ...previous,
-      [scenario]: [
-        ...previous[scenario],
-        { id: assistantId - 1, role: 'user', content: userText, time: currentTime() },
-        { id: assistantId, role: 'assistant', content: '', streaming: true, time: currentTime() },
-      ],
-    }));
-    setForms((previous) => ({
-      ...previous,
-      [scenario]: createEmptyForm(scenario),
-    }));
+      { id: assistantId - 1, role: 'user', content: prompt, time: currentTime() },
+      { id: assistantId, role: 'assistant', content: '', streaming: true, time: currentTime() },
+    ]);
+    setPrompt('');
     setBusy(true);
     setError('');
 
@@ -224,17 +105,16 @@ export default function App() {
 
     try {
       await streamChat(
-        config.endpoint,
-        payload,
+        '/api/chat/stream',
+        { prompt },
         (token) => {
-          setMessages((previous) => ({
-            ...previous,
-            [scenario]: previous[scenario].map((message) =>
+          setMessages((previous) =>
+            previous.map((message) =>
               message.id === assistantId
                 ? { ...message, content: message.content + token }
                 : message,
             ),
-          }));
+          );
         },
         controller.signal,
       );
@@ -243,12 +123,11 @@ export default function App() {
         setError(caught.message || '请求失败');
       }
     } finally {
-      setMessages((previous) => ({
-        ...previous,
-        [scenario]: previous[scenario].map((message) =>
+      setMessages((previous) =>
+        previous.map((message) =>
           message.id === assistantId ? { ...message, streaming: false } : message,
         ),
-      }));
+      );
       setBusy(false);
       abortRef.current = null;
     }
@@ -263,6 +142,290 @@ export default function App() {
   };
 
   return (
+    <>
+      <main className="stage" ref={scrollRef} aria-label="对话内容">
+        <div className={messages.length === 0 ? 'stage-inner is-empty' : 'stage-inner'}>
+          {messages.length === 0 ? (
+            <div className="empty-state">
+              <h2 className="empty-title">
+                Fake Agent<span>，Real Talk</span>
+              </h2>
+              <div className="suggestions">
+                {SUGGESTIONS.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    onClick={() => setPrompt(suggestion)}
+                    disabled={busy}
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((message) => (
+              <article key={message.id} className={`message ${message.role}`}>
+                {message.role === 'assistant' ? (
+                  <>
+                    <div className="message-head">
+                      <span className="message-avatar" aria-hidden="true">
+                        <SparkMark />
+                      </span>
+                      <time>{message.time}</time>
+                      {message.content && !message.streaming && (
+                        <button
+                          className="copy-button"
+                          type="button"
+                          onClick={() => void copyMessage(message)}
+                        >
+                          {copiedId === message.id ? '已复制' : '复制'}
+                        </button>
+                      )}
+                    </div>
+                    <div className="markdown-body">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {message.content}
+                      </ReactMarkdown>
+                      {message.streaming && <span className="stream-caret" aria-hidden="true" />}
+                    </div>
+                  </>
+                ) : (
+                  <div className="user-text">{message.content}</div>
+                )}
+              </article>
+            ))
+          )}
+        </div>
+      </main>
+
+      <div className="composer-dock">
+        <div className={busy ? 'composer busy' : 'composer'}>
+          <div className="composer-body">
+            <div className="composer-fields fields-1">
+              <label className="field">
+                <textarea
+                  value={prompt}
+                  onChange={(event) => setPrompt(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="和模型说点什么…"
+                  rows={1}
+                  readOnly={busy}
+                />
+              </label>
+            </div>
+
+            {busy ? (
+              <button
+                className="send-button stop"
+                type="button"
+                onClick={() => abortRef.current?.abort()}
+                aria-label="停止生成"
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <rect x="6" y="6" width="8" height="8" rx="1.6" />
+                </svg>
+              </button>
+            ) : (
+              <button className="send-button" type="button" onClick={() => void submit()} aria-label="发送">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M10 15.5V5M10 5l-4.6 4.6M10 5l4.6 4.6" />
+                </svg>
+              </button>
+            )}
+          </div>
+
+          {error && (
+            <div className="error-banner" role="alert">
+              {error}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ReviewView() {
+  const [requirement, setRequirement] = useState('');
+  const [caseContent, setCaseContent] = useState('');
+  const [reviewText, setReviewText] = useState('');
+  const [supplementText, setSupplementText] = useState('');
+  const [phase, setPhase] = useState('idle');
+  const [tab, setTab] = useState('review');
+  const [error, setError] = useState('');
+  const abortRef = useRef(null);
+  const bodyRef = useRef(null);
+
+  const running = phase === 'reviewing' || phase === 'supplementing';
+  const activeText = tab === 'review' ? reviewText : supplementText;
+
+  useEffect(() => {
+    const element = bodyRef.current;
+    if (element) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [reviewText, supplementText, tab]);
+
+  const stop = () => abortRef.current?.abort();
+
+  const start = async () => {
+    if (running) return;
+    if (!caseContent.trim()) {
+      setError('缺少用例数据');
+      return;
+    }
+
+    setError('');
+    setReviewText('');
+    setSupplementText('');
+    setTab('review');
+    setPhase('reviewing');
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    let review = '';
+    try {
+      await streamChat(
+        '/api/case-review/stream',
+        { caseContent, requirementContent: requirement },
+        (token) => {
+          review += token;
+          setReviewText(review);
+        },
+        controller.signal,
+      );
+
+      if (controller.signal.aborted) return;
+      if (!review.trim()) {
+        setError('评审未返回内容');
+        setPhase('idle');
+        return;
+      }
+
+      setTab('supplement');
+      setPhase('supplementing');
+
+      let supplement = '';
+      await streamChat(
+        '/api/case-supplement/stream',
+        { reviewResult: review },
+        (token) => {
+          supplement += token;
+          setSupplementText(supplement);
+        },
+        controller.signal,
+      );
+
+      if (controller.signal.aborted) return;
+      setPhase('done');
+    } catch (caught) {
+      if (caught.name === 'AbortError') {
+        setPhase('idle');
+      } else {
+        setError(caught.message || '请求失败');
+        setPhase('error');
+      }
+    } finally {
+      abortRef.current = null;
+    }
+  };
+
+  return (
+    <div className="review-view">
+      <section className="panel input-panel" aria-label="输入">
+        <div className="input-block">
+          <label className="block-label" htmlFor="requirement">
+            需求描述
+          </label>
+          <textarea
+            id="requirement"
+            value={requirement}
+            onChange={(event) => setRequirement(event.target.value)}
+            placeholder="粘贴需求描述…"
+            readOnly={running}
+          />
+        </div>
+        <div className="input-block">
+          <label className="block-label" htmlFor="caseContent">
+            用例数据
+          </label>
+          <textarea
+            id="caseContent"
+            value={caseContent}
+            onChange={(event) => setCaseContent(event.target.value)}
+            placeholder="粘贴测试用例…"
+            readOnly={running}
+          />
+        </div>
+      </section>
+
+      <div className="review-actions">
+        <button className="start-review" type="button" onClick={() => void start()} disabled={running}>
+          开始评审
+        </button>
+        <button className="stop-review" type="button" onClick={stop} disabled={!running}>
+          停止评审
+        </button>
+        {PHASE_LABEL[phase] && (
+          <span className={running ? 'review-status running' : 'review-status'}>
+            {running && <span className="status-dot" aria-hidden="true" />}
+            {PHASE_LABEL[phase]}
+          </span>
+        )}
+        {error && <span className="review-error">{error}</span>}
+      </div>
+
+      <section className="panel result-panel" aria-label="评审结果">
+        <div className="result-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'review'}
+            onClick={() => setTab('review')}
+          >
+            评审结论
+            {phase === 'reviewing' && <span className="status-dot" aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'supplement'}
+            onClick={() => setTab('supplement')}
+          >
+            补充用例
+            {phase === 'supplementing' && <span className="status-dot" aria-hidden="true" />}
+          </button>
+        </div>
+
+        <div className="result-body" ref={bodyRef}>
+          {activeText ? (
+            <div className="markdown-body">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{activeText}</ReactMarkdown>
+              {((tab === 'review' && phase === 'reviewing') ||
+                (tab === 'supplement' && phase === 'supplementing')) && (
+                <span className="stream-caret" aria-hidden="true" />
+              )}
+            </div>
+          ) : (
+            <div className="result-empty" aria-hidden="true">
+              <SparkMark />
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default function App() {
+  const [view, setView] = useState('chat');
+  const [resetToken, setResetToken] = useState(0);
+
+  const config = VIEWS[view];
+
+  return (
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
@@ -270,17 +433,16 @@ export default function App() {
         </div>
 
         <nav className="sidebar-nav" aria-label="场景切换">
-          {SCENARIO_KEYS.map((key) => (
+          {VIEW_KEYS.map((key) => (
             <button
               key={key}
               type="button"
-              className={scenario === key ? 'sidebar-item active' : 'sidebar-item'}
-              onClick={() => switchScenario(key)}
-              disabled={busy}
-              title={SCENARIOS[key].label}
+              className={view === key ? 'sidebar-item active' : 'sidebar-item'}
+              onClick={() => setView(key)}
+              title={VIEWS[key].label}
             >
-              <ScenarioIcon name={SCENARIOS[key].icon} />
-              <span>{SCENARIOS[key].label}</span>
+              <ScenarioIcon name={VIEWS[key].icon} />
+              <span>{VIEWS[key].label}</span>
             </button>
           ))}
         </nav>
@@ -295,126 +457,20 @@ export default function App() {
           <button
             className="new-session"
             type="button"
-            onClick={clearConversation}
-            disabled={busy || currentMessages.length === 0}
+            onClick={() => setResetToken((token) => token + 1)}
           >
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M10 5v10M5 10h10" />
             </svg>
-            新会话
+            {view === 'chat' ? '新会话' : '清空'}
           </button>
         </header>
 
-        <main className="stage" ref={scrollRef} aria-label="对话内容">
-          <div className={currentMessages.length === 0 ? 'stage-inner is-empty' : 'stage-inner'}>
-            {currentMessages.length === 0 ? (
-              <div className="empty-state">
-                <h2 className="empty-title">
-                  {scenario === 'chat' ? (
-                    <>
-                      Fake Agent<span>，Real Talk</span>
-                    </>
-                  ) : (
-                    config.title
-                  )}
-                </h2>
-                {scenario === 'chat' && (
-                  <div className="suggestions">
-                    {SUGGESTIONS.map((suggestion) => (
-                      <button
-                        key={suggestion}
-                        type="button"
-                        onClick={() => applySuggestion(suggestion)}
-                        disabled={busy}
-                      >
-                        {suggestion}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              currentMessages.map((message) => (
-                <article key={message.id} className={`message ${message.role}`}>
-                  {message.role === 'assistant' ? (
-                    <>
-                      <div className="message-head">
-                        <span className="message-avatar" aria-hidden="true">
-                          <SparkMark />
-                        </span>
-                        <time>{message.time}</time>
-                        {message.content && !message.streaming && (
-                          <button
-                            className="copy-button"
-                            type="button"
-                            onClick={() => void copyMessage(message)}
-                          >
-                            {copiedId === message.id ? '已复制' : '复制'}
-                          </button>
-                        )}
-                      </div>
-                      <div className="markdown-body">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                          {message.content}
-                        </ReactMarkdown>
-                        {message.streaming && <span className="stream-caret" aria-hidden="true" />}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="user-text">{message.content}</div>
-                  )}
-                </article>
-              ))
-            )}
-          </div>
-        </main>
-
-        <div className="composer-dock">
-          <div className={busy ? 'composer busy' : 'composer'}>
-            <div className="composer-body">
-              <div className={`composer-fields fields-${config.fields.length}`}>
-                {config.fields.map((field) => (
-                  <label className="field" key={field.key}>
-                    {config.fields.length > 1 && <span className="field-label">{field.label}</span>}
-                    <textarea
-                      value={currentForm[field.key] || ''}
-                      onChange={(event) => updateField(field.key, event.target.value)}
-                      onKeyDown={handleKeyDown}
-                      placeholder={field.placeholder}
-                      rows={field.rows}
-                      readOnly={busy}
-                    />
-                  </label>
-                ))}
-              </div>
-
-              {busy ? (
-                <button className="send-button stop" type="button" onClick={stop} aria-label="停止生成">
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <rect x="6" y="6" width="8" height="8" rx="1.6" />
-                  </svg>
-                </button>
-              ) : (
-                <button
-                  className="send-button"
-                  type="button"
-                  onClick={() => void submit()}
-                  aria-label="发送"
-                >
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="M10 15.5V5M10 5l-4.6 4.6M10 5l4.6 4.6" />
-                  </svg>
-                </button>
-              )}
-            </div>
-
-            {error && (
-              <div className="error-banner" role="alert">
-                {error}
-              </div>
-            )}
-          </div>
-        </div>
+        {view === 'chat' ? (
+          <ChatView key={`chat-${resetToken}`} />
+        ) : (
+          <ReviewView key={`review-${resetToken}`} />
+        )}
       </section>
     </div>
   );
