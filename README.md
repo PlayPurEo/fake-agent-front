@@ -107,7 +107,7 @@ idle ──开始评审──> reviewing ──评审流结束──> supplement
 - 补充阶段开始时 `setTab('supplement')`，实现自动切换
 - `abortRef` 持有当前 `AbortController`，「停止评审」调用 `abort()`；评审阶段被中断时 `controller.signal.aborted` 为真，不会进入补充阶段
 
-### 流式解析的两个关键点
+### 流式消费与解析的三个关键点
 
 **1. SSE 分片（`src/api/chat.js`）**
 
@@ -123,6 +123,10 @@ Spring 5.3 的 `ServerSentEvent` 写入器在 `data:` 后不额外补空格，to
 - 返回 `{ total, items, sealed }`，`items.length` 即「已输出条数」
 
 前端对 `priority` / `testStage` 做了缺省兼容：模型未返回时这两列显示 `—`，不影响其余列。
+
+**3. `reader.read()` 是整条背压链的源头（`src/api/chat.js:45`）**
+
+这里的 `await reader.read()` 是**拉取式**消费：不调用它，浏览器就不会从网络缓冲区继续取数据，进而让 TCP 接收窗口缩小、服务端 Netty 写入器生成更小的 `request(n)`，最终使后端少从大模型取数据。前端代码里没有任何显式的 `request(n)` 数字，`n` 是**服务端 WebFlux 框架生成**的；前端的读取节奏只是整条链的最终驱动力。详见后端 README 的「流式输出原理 → 背压」一节。
 
 ---
 
