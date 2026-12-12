@@ -282,7 +282,7 @@ function ChatView() {
               ref={fileInputRef}
               className="visually-hidden"
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
               onChange={(event) => {
                 void addImage(event.target.files?.[0]);
                 event.target.value = '';

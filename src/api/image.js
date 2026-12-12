@@ -5,7 +5,7 @@
  * 界面缩略图用 data URL（带 data: 前缀）。
  */
 
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 
 /** 把 File 转成附件对象；不满足约束时抛出可直接展示的错误。 */
