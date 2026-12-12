@@ -28,16 +28,18 @@ const PHASE_LABEL = {
 function ScenarioIcon({ name }) {
   if (name === 'review') {
     return (
-      <svg viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M3 4.5h14M3 10h14M3 15.5h8" />
-        <path d="M14.5 14.2l1.4 1.4 2.1-2.6" />
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 5.5v13A2.5 2.5 0 0 0 7.5 21H17" opacity=".52" />
+        <path d="M9 3h6.5L20 7.5V16a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2Z" />
+        <path d="M15 3.5V8h4.5m-8.3 4.5 1.7 1.7 3.6-3.6" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M3.5 4.5h13v9h-8l-4.5 3v-3h-.5z" />
-      <path d="M7 9h6" />
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 4h8a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4h-5l-4.5 3v-3.4A4 4 0 0 1 3 11V8a4 4 0 0 1 4-4Z" />
+      <path d="M21.5 9v5a4 4 0 0 1-2.4 3.6V21l-4.4-2.7h-3" opacity=".52" />
+      <path d="M7 9.5h1.5l1.5-2 2.2 4 1.6-2H15" />
     </svg>
   );
 }
@@ -186,22 +188,105 @@ function ChatView() {
     }
   };
 
+  const composer = (
+    <div className="composer-dock">
+      <div className={busy ? 'composer busy' : 'composer'}>
+        <textarea
+          className="composer-input"
+          aria-label="聊天内容输入框"
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
+          onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
+          placeholder="和模型说点什么…"
+          rows={2}
+          readOnly={busy}
+        />
+
+        <div className="composer-actions">
+          <input
+            ref={fileInputRef}
+            hidden
+            type="file"
+            accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
+            onChange={(event) => {
+              void addImage(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+          <button
+            className="attach-button"
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={busy}
+            aria-label="添加图片"
+            title="添加图片"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" />
+            </svg>
+          </button>
+
+          {attachment && (
+            <div className="attachment-preview">
+              <img src={attachment.dataUrl} alt="待发送图片预览" />
+              <button
+                type="button"
+                onClick={() => setAttachment(null)}
+                disabled={busy}
+                aria-label="移除图片"
+              >
+                ×
+              </button>
+            </div>
+          )}
+
+          {busy ? (
+            <button
+              className="send-button stop"
+              type="button"
+              onClick={() => abortRef.current?.abort()}
+              aria-label="停止生成"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="6" y="6" width="8" height="8" rx="1.6" />
+              </svg>
+            </button>
+          ) : (
+            <button className="send-button" type="button" onClick={() => void submit()} aria-label="发送">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 15.5V5M10 5l-4.6 4.6M10 5l4.6 4.6" />
+              </svg>
+            </button>
+          )}
+        </div>
+
+        {error && (
+          <div className="error-banner" role="alert">
+            {error}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <>
       <main
-        className={`stage${dragging ? ' is-dragging' : ''}`}
+        className={`stage${messages.length === 0 ? ' is-empty' : ''}${dragging ? ' is-dragging' : ''}`}
         ref={scrollRef}
         aria-label="聊天内容"
         onDragOver={handleDragOver}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
       >
-        <div className={messages.length === 0 ? 'stage-inner is-empty' : 'stage-inner'}>
+        <div className="stage-inner">
           {messages.length === 0 ? (
             <div className="empty-state">
-              <h2 className="empty-title">
-                Fake Agent<span>，Real Mind</span>
-              </h2>
+              <h1 className="empty-title">
+                Fake Agent, <span>Real Mind</span>
+              </h1>
+              {composer}
               <div className="suggestions">
                 {SUGGESTIONS.map((suggestion) => (
                   <button
@@ -260,85 +345,7 @@ function ChatView() {
         </div>
       </main>
 
-      <div className="composer-dock">
-        <div className={busy ? 'composer busy' : 'composer'}>
-          <textarea
-            className="composer-input"
-            aria-label="聊天内容输入框"
-            value={prompt}
-            onChange={(event) => setPrompt(event.target.value)}
-            onKeyDown={handleKeyDown}
-            onPaste={handlePaste}
-            placeholder="和模型说点什么…"
-            rows={2}
-            readOnly={busy}
-          />
-
-          <div className="composer-actions">
-            <input
-              ref={fileInputRef}
-              hidden
-              type="file"
-              accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
-              onChange={(event) => {
-                void addImage(event.target.files?.[0]);
-                event.target.value = '';
-              }}
-            />
-            <button
-              className="attach-button"
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={busy}
-              aria-label="添加图片"
-              title="添加图片"
-            >
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M10 4v12M4 10h12" />
-              </svg>
-            </button>
-
-            {attachment && (
-              <div className="attachment-preview">
-                <img src={attachment.dataUrl} alt="待发送图片预览" />
-                <button
-                  type="button"
-                  onClick={() => setAttachment(null)}
-                  disabled={busy}
-                  aria-label="移除图片"
-                >
-                  ×
-                </button>
-              </div>
-            )}
-
-            {busy ? (
-              <button
-                className="send-button stop"
-                type="button"
-                onClick={() => abortRef.current?.abort()}
-                aria-label="停止生成"
-              >
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <rect x="6" y="6" width="8" height="8" rx="1.6" />
-                </svg>
-              </button>
-            ) : (
-              <button className="send-button" type="button" onClick={() => void submit()} aria-label="发送">
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M10 15.5V5M10 5l-4.6 4.6M10 5l4.6 4.6" />
-                </svg>
-              </button>
-            )}
-          </div>
-
-          {error && (
-            <div className="error-banner" role="alert">
-              {error}
-            </div>
-          )}
-        </div>
-      </div>
+      {messages.length > 0 && composer}
     </>
   );
 }
@@ -527,11 +534,16 @@ export default function App() {
   const [resetToken, setResetToken] = useState(0);
 
   const config = VIEWS[view];
+  const resetLabel = view === 'chat' ? '新会话' : '清空';
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
+          <svg className="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+            <path fill="currentColor" d="m5 25 10-17h16l-3.4 5.7H18l-2.1 3.6h8.4l-3.2 5.4h-8.4l-3.3 5.7z" />
+            <path fill="var(--accent)" d="m5 25 4.4 3.4 3.3-5.7 3.2-5.4z" />
+          </svg>
           <span className="brand-name">Fake Agent</span>
         </div>
 
@@ -543,6 +555,8 @@ export default function App() {
               className={view === key ? 'sidebar-item active' : 'sidebar-item'}
               onClick={() => setView(key)}
               title={VIEWS[key].label}
+              aria-label={VIEWS[key].label}
+              aria-current={view === key ? 'page' : undefined}
             >
               <ScenarioIcon name={VIEWS[key].icon} />
               <span>{VIEWS[key].label}</span>
@@ -551,21 +565,23 @@ export default function App() {
         </nav>
       </aside>
 
-      <section className="main-shell">
+      <section className="main-shell" aria-label={config.label}>
         <header className="main-header">
-          <div className="main-heading">
-            <ScenarioIcon name={config.icon} />
-            <span className="main-title">{config.label}</span>
-          </div>
+          <span className="main-title">{config.label}</span>
           <button
             className="new-session"
+            aria-label={resetLabel}
+            title={resetLabel}
             type="button"
             onClick={() => setResetToken((token) => token + 1)}
           >
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M10 5v10M5 10h10" />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {view === 'chat' ? (
+                <path d="M12 5H7a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-5M16.5 4.5l3 3M10 14l3.2-.7 7-7a1.4 1.4 0 0 0 0-2l-1-1a1.4 1.4 0 0 0-2 0l-7 7z" />
+              ) : (
+                <path d="M4 10a8 8 0 1 1 .8 7M4 4v6h6" />
+              )}
             </svg>
-            {view === 'chat' ? '新会话' : '清空'}
           </button>
         </header>
 

@@ -14,7 +14,7 @@
 
 #### 1. 聊天
 
-- 空状态显示标语 `Fake Agent，Real Mind` 与两个推荐问题（点击填入输入框）
+- 空状态显示标语 `Fake Agent, Real Mind` 与两个推荐问题（点击填入输入框）
 - 气泡式消息流：用户消息右对齐，助手消息带时间、四角星小头像，复制按钮 hover 才出现
 - `react-markdown` + `remark-gfm` 渲染 Markdown（表格、代码块、标题层级），代码块自动换行
 - 底部是**玻璃浮窗**输入区：半透明底 + `backdrop-filter` 毛玻璃，无顶部分割线，浮在内容流之上；Enter 发送、Shift+Enter 换行，生成中按钮变为停止键
@@ -49,7 +49,7 @@
 | 构建 | Vite 7 + `@vitejs/plugin-react` |
 | 语言 | 纯 JavaScript / JSX，ES Modules（`package.json` `type: module`） |
 | Markdown | `react-markdown` 10 + `remark-gfm` 4 |
-| 样式 | 手写单文件 CSS（`src/index.css`），CSS 变量 + `oklch()` 冷调配色，无 UI 框架 |
+| 样式 | 手写单文件 CSS（`src/index.css`），CSS 变量 + `oklch()` 白色、银灰和石墨色，无 UI 框架 |
 | 网络 | 原生 `fetch` + `ReadableStream` 手动解析 SSE，无第三方 SSE 库 |
 | 开发代理 | Vite `server.proxy` 把 `/api` 转发到 `http://127.0.0.1:8080` |
 
@@ -196,7 +196,7 @@ npm run preview   # 本地预览构建产物
 `reasoning` 事件被 `streamChat` 主动丢弃，只渲染 `message`，界面保持干净。需要展示时改 `src/api/chat.js` 的分发条件即可。
 
 **输入区为什么要浮在内容上**
-底部输入坞是绝对定位的玻璃浮窗，没有 `border-top`，滚动内容会从毛玻璃后面穿过；`src/index.css` 里的 `.composer-dock` / `.composer` 控制这层效果。
+首页输入框位于标题下方。发送首条消息后，底部输入坞是绝对定位的玻璃浮窗，没有 `border-top`，滚动内容会从毛玻璃后面穿过；`src/index.css` 里的 `.composer-dock` / `.composer` 控制这层效果。
 
 ---
 
