@@ -18,6 +18,7 @@
 - 气泡式消息流：用户消息右对齐，助手消息带时间、四角星小头像，复制按钮 hover 才出现
 - `react-markdown` + `remark-gfm` 渲染 Markdown（表格、代码块、标题层级），代码块自动换行
 - 底部是**玻璃浮窗**输入区：半透明底 + `backdrop-filter` 毛玻璃，无顶部分割线，浮在内容流之上；Enter 发送、Shift+Enter 换行，生成中按钮变为停止键
+- **图片对话**：输入区回形针按钮选图、在输入框粘贴截图、或直接把图片拖进对话区，三种方式都可附加一张图片；发送前显示缩略图预览（可移除），用户消息里保留图片缩略图。格式限 jpg/png/webp/gif、单张 ≤5MB，超限会提示。图片只在本次请求携带，不累积进后续对话。
 
 #### 2. 用例评审工作台（三栏）
 
@@ -175,7 +176,7 @@ npm run preview   # 本地预览构建产物
 
 | 接口 | 请求体 | 用途 |
 | --- | --- | --- |
-| `POST /api/chat/stream` | `{"prompt":"..."}` | 普通对话 |
+| `POST /api/chat/stream` | `{"prompt":"...","image":{"data":"<base64>","mediaType":"image/png"}}` | 普通对话（`image` 可选） |
 | `POST /api/case-review/stream` | `{"caseContent":"...","requirementContent":"..."}` | 用例评审（需求可选） |
 | `POST /api/case-supplement/stream` | `{"reviewResult":"..."}` | 补充用例 |
 
