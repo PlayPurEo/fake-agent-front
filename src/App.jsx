@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { streamChat } from './api/chat';
@@ -52,15 +52,20 @@ function SparkMark({ className }) {
   );
 }
 
-function currentTime() {
-  return new Date().toLocaleTimeString('zh-CN', {
+function currentTime(timestamp = Date.now()) {
+  return new Date(timestamp).toLocaleTimeString('zh-CN', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
   });
 }
 
-function ChatView() {
+function ChatView({ initialSessionId, onCommitted }) {
+  const [openedId] = useState(initialSessionId);
+  const sessionRef = useRef(openedId);
+  const [loading, setLoading] = useState(Boolean(openedId));
+  const [loadError, setLoadError] = useState('');
+  const [reload, setReload] = useState(0);
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -71,6 +76,34 @@ function ChatView() {
   const abortRef = useRef(null);
   const scrollRef = useRef(null);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    if (openedId) {
+      setLoading(true);
+      setLoadError('');
+      fetch(`/api/chat/sessions/${openedId}`, { signal: controller.signal })
+        .then(async (response) => {
+          if (!response.ok) throw new Error(`读取历史聊天失败（HTTP ${response.status}）`);
+          const { turns } = await response.json();
+          if (controller.signal.aborted) return;
+          setMessages(turns.flatMap((turn, index) => {
+            const time = currentTime(turn.timestamp);
+            const attachment = turn.image && { dataUrl: `data:${turn.image.mediaType};base64,${turn.image.data}` };
+            return [
+              { id: `user-${index}`, role: 'user', content: turn.prompt, attachment, time },
+              { id: `assistant-${index}`, role: 'assistant', content: turn.answer, time },
+            ];
+          }));
+        })
+        .catch((caught) => { if (!controller.signal.aborted) setLoadError(caught.message); })
+        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }
+    return () => {
+      controller.abort();
+      abortRef.current?.abort();
+    };
+  }, [openedId, reload]);
 
   const addImage = async (file) => {
     if (!file || busy) return;
@@ -119,7 +152,7 @@ function ChatView() {
   };
 
   const submit = async () => {
-    if (busy) return;
+    if (busy || loading || loadError || abortRef.current) return;
     if (!prompt.trim() && !attachment) {
       setError('请输入内容或添加图片');
       return;
@@ -138,7 +171,8 @@ function ChatView() {
       userMessage,
       { id: assistantId, role: 'assistant', content: '', streaming: true, time: currentTime() },
     ]);
-    const payload = { prompt: prompt.trim() };
+    sessionRef.current ??= crypto.randomUUID();
+    const payload = { sessionId: sessionRef.current, prompt: prompt.trim() };
     if (attachment) {
       payload.image = { data: attachment.base64, mediaType: attachment.mediaType };
     }
@@ -165,6 +199,7 @@ function ChatView() {
         },
         controller.signal,
       );
+      if (!controller.signal.aborted) onCommitted(sessionRef.current);
     } catch (caught) {
       if (caught.name !== 'AbortError') {
         setError(caught.message || '请求失败');
@@ -187,6 +222,12 @@ function ChatView() {
       void submit();
     }
   };
+
+  if (loading || loadError) {
+    return <main className="stage" aria-live="polite">
+      {loading ? '正在读取聊天…' : <>{loadError} <button onClick={() => setReload(value => value + 1)}>重试</button></>}
+    </main>;
+  }
 
   const composer = (
     <div className="composer-dock">
@@ -361,6 +402,8 @@ function ReviewView() {
   const abortRef = useRef(null);
   const bodyRef = useRef(null);
 
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   const running = phase === 'reviewing' || phase === 'supplementing';
   const hasSupplement = phase === 'supplementing' || phase === 'done' || Boolean(supplementText);
 
@@ -533,6 +576,47 @@ export default function App() {
   const [view, setView] = useState('chat');
   const [resetToken, setResetToken] = useState(0);
 
+  const [sessionId, setSessionId] = useState(() => sessionStorage.getItem('fake-agent.chat'));
+  const [sessions, setSessions] = useState([]);
+  const [catalogError, setCatalogError] = useState(false);
+  const [catalogVersion, setCatalogVersion] = useState(0);
+  const refreshCatalog = useCallback(() => setCatalogVersion(value => value + 1), []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/chat/sessions', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('读取列表失败');
+        const items = await response.json();
+        if (!controller.signal.aborted) {
+          setSessions(items);
+          setCatalogError(false);
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) setCatalogError(true); });
+    return () => controller.abort();
+  }, [catalogVersion]);
+
+  useEffect(() => {
+    window.addEventListener('focus', refreshCatalog);
+    return () => window.removeEventListener('focus', refreshCatalog);
+  }, [refreshCatalog]);
+
+  const remember = (id) => {
+    setSessionId(id);
+    if (id) sessionStorage.setItem('fake-agent.chat', id);
+    else sessionStorage.removeItem('fake-agent.chat');
+  };
+  const openChat = (id) => {
+    remember(id);
+    setView('chat');
+    setResetToken(token => token + 1);
+  };
+  const committed = (id) => {
+    remember(id);
+    refreshCatalog();
+  };
+
   const config = VIEWS[view];
   const resetLabel = view === 'chat' ? '新会话' : '清空';
 
@@ -563,6 +647,25 @@ export default function App() {
             </button>
           ))}
         </nav>
+        {sessions.length > 0 && (
+          <section className="chat-history" aria-label="最近对话">
+            <h2>最近对话</h2>
+            <div className="history-list">
+              {sessions.map(item => (
+                <button key={item.sessionId} type="button" title={item.title}
+                  aria-current={view === 'chat' && sessionId === item.sessionId ? 'page' : undefined}
+                  onClick={() => openChat(item.sessionId)}>{item.title}</button>
+              ))}
+            </div>
+            <label className="compact-history">最近对话
+              <select aria-label="选择最近对话" value="" onChange={event => openChat(event.target.value)}>
+                <option disabled value="">选择最近对话</option>
+                {sessions.map(item => <option key={item.sessionId} value={item.sessionId}>{item.title}</option>)}
+              </select>
+            </label>
+          </section>
+        )}
+        {catalogError && <button className="history-retry" onClick={refreshCatalog}>重试读取历史</button>}
       </aside>
 
       <section className="main-shell" aria-label={config.label}>
@@ -573,7 +676,7 @@ export default function App() {
             aria-label={resetLabel}
             title={resetLabel}
             type="button"
-            onClick={() => setResetToken((token) => token + 1)}
+            onClick={() => view === 'chat' ? openChat(null) : setResetToken(token => token + 1)}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               {view === 'chat' ? (
@@ -586,7 +689,7 @@ export default function App() {
         </header>
 
         {view === 'chat' ? (
-          <ChatView key={`chat-${resetToken}`} />
+          <ChatView key={`chat-${resetToken}`} initialSessionId={sessionId} onCommitted={committed} />
         ) : (
           <ReviewView key={`review-${resetToken}`} />
         )}

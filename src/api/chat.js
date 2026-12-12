@@ -21,6 +21,7 @@ export async function streamChat(endpoint, payload, onToken, signal) {
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
+  let completed = false;
   let buffer = '';
   let event = 'message';
   let dataLines = [];
@@ -35,6 +36,7 @@ export async function streamChat(endpoint, payload, onToken, signal) {
     const currentEvent = event;
     event = 'message';
 
+    if (currentEvent === 'done' && data.trim() === '[DONE]') completed = true;
     if (data === '[DONE]' || currentEvent !== 'message') {
       return;
     }
@@ -64,4 +66,5 @@ export async function streamChat(endpoint, payload, onToken, signal) {
   if (dataLines.length > 0) {
     dispatch();
   }
+  if (payload.sessionId && !completed) throw new Error('连接中断，本轮回答未确认保存');
 }

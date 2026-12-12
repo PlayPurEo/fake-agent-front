@@ -59,6 +59,10 @@ button:focus-visible {
 /* ---------- sidebar ---------- */
 
 .sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
   margin: 6px 2px 6px 6px;
   padding: 1.25rem 0.8rem;
   background: var(--paper);
@@ -159,6 +163,59 @@ button:focus-visible {
   background: var(--muted);
 }
 
+.chat-history {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 1.2rem;
+}
+.chat-history h2 {
+  margin: 0 0 0.4rem 0.8rem;
+  color: var(--faint);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.history-list { overflow-y: auto; scrollbar-width: thin; }
+.history-list button, .history-retry {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.55rem 0.8rem;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.history-list button:hover, .history-list button[aria-current] {
+  color: var(--ink);
+  background: #f5f5f6;
+}
+.compact-history { display: none; }
+@media (max-width: 900px) {
+  .chat-history h2, .history-list { display: none; }
+  .compact-history {
+    display: block;
+    position: relative;
+    text-align: center;
+    color: var(--faint);
+    font-size: 0.75rem;
+    padding-block: 0.6rem;
+  }
+  .compact-history select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .compact-history:focus-within { outline: 2px solid var(--accent); }
+}
 /* ---------- main ---------- */
 
 .main-shell {

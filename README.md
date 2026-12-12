@@ -14,6 +14,8 @@
 
 #### 1. 聊天
 
+侧栏按最近更新时间列出全部历史聊天，点击标题即可恢复并续聊。窄屏通过「最近对话」选择会话。浏览器标签页保存当前会话 ID，刷新后从后端读取正文。新会话在第一轮成功后出现在列表中。用例评审和补充用例独立运行，不进入聊天历史。
+
 - 空状态显示标语 `Fake Agent, Real Mind` 与两个推荐问题（点击填入输入框）
 - 气泡式消息流：用户消息右对齐，助手消息带时间、四角星小头像，复制按钮 hover 才出现
 - `react-markdown` + `remark-gfm` 渲染 Markdown（表格、代码块、标题层级），代码块自动换行
@@ -176,7 +178,7 @@ npm run preview   # 本地预览构建产物
 
 | 接口 | 请求体 | 用途 |
 | --- | --- | --- |
-| `POST /api/chat/stream` | `{"prompt":"...","image":{"data":"<base64>","mediaType":"image/png"}}` | 普通聊天（`image` 可选） |
+| `POST /api/chat/stream` | `{"prompt":"...","image":{"data":"<base64>","mediaType":"image/png"}}` | 普通聊天（`image` 可选，附带 `sessionId` 时延续并保存会话） |
 | `POST /api/case-review/stream` | `{"caseContent":"...","requirementContent":"..."}` | 用例评审（需求可选） |
 | `POST /api/case-supplement/stream` | `{"reviewResult":"..."}` | 补充用例 |
 
