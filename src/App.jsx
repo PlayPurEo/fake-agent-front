@@ -6,16 +6,15 @@ import { imageFromClipboard, readImageFile } from './api/image';
 import SupplementBoard from './SupplementBoard';
 
 const VIEWS = {
-  chat: { label: '对话', icon: 'chat' },
+  chat: { label: '聊天', icon: 'chat' },
   review: { label: '用例评审', icon: 'review' },
 };
 
 const VIEW_KEYS = Object.keys(VIEWS);
 
 const SUGGESTIONS = [
-  '解释一下 SSE 流式输出',
-  '写一段读 SSE 的 Java 代码',
-  '把这段需求拆成测试点',
+  '什么证据会让我改变主意？',
+  '效率提高了，为什么还是更忙？',
 ];
 
 const PHASE_LABEL = {
@@ -192,7 +191,7 @@ function ChatView() {
       <main
         className={`stage${dragging ? ' is-dragging' : ''}`}
         ref={scrollRef}
-        aria-label="对话内容"
+        aria-label="聊天内容"
         onDragOver={handleDragOver}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
@@ -201,7 +200,7 @@ function ChatView() {
           {messages.length === 0 ? (
             <div className="empty-state">
               <h2 className="empty-title">
-                Fake Agent<span>，Real Talk</span>
+                Fake Agent<span>，Real Mind</span>
               </h2>
               <div className="suggestions">
                 {SUGGESTIONS.map((suggestion) => (
@@ -263,24 +262,22 @@ function ChatView() {
 
       <div className="composer-dock">
         <div className={busy ? 'composer busy' : 'composer'}>
-          <div className="composer-body">
-            <div className="composer-fields fields-1">
-              <label className="field">
-                <textarea
-                  value={prompt}
-                  onChange={(event) => setPrompt(event.target.value)}
-                  onKeyDown={handleKeyDown}
-                  onPaste={handlePaste}
-                  placeholder="和模型说点什么…"
-                  rows={1}
-                  readOnly={busy}
-                />
-              </label>
-            </div>
+          <textarea
+            className="composer-input"
+            aria-label="聊天内容输入框"
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
+            placeholder="和模型说点什么…"
+            rows={2}
+            readOnly={busy}
+          />
 
+          <div className="composer-actions">
             <input
               ref={fileInputRef}
-              className="visually-hidden"
+              hidden
               type="file"
               accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
               onChange={(event) => {
@@ -297,8 +294,7 @@ function ChatView() {
               title="添加图片"
             >
               <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M6.5 11.5l3.2-3.2a1.5 1.5 0 012.1 0l2.7 2.7M4 14.5l4.2-4.2a1.5 1.5 0 012.1 0l4.6 4.6" />
-                <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+                <path d="M10 4v12M4 10h12" />
               </svg>
             </button>
 

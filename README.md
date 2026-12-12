@@ -1,6 +1,6 @@
 # fake-agent-front
 
-`fake-agent` 系统的前端。使用 **React 19 + Vite 7 + 纯 JavaScript/JSX**（不使用 TypeScript），通过 SSE 接收后端流式输出，Markdown 渲染对话与评审结论，并把补充用例的 JSON 实时解析成表格。
+`fake-agent` 系统的前端。使用 **React 19 + Vite 7 + 纯 JavaScript/JSX**（不使用 TypeScript），通过 SSE 接收后端流式输出，Markdown 渲染聊天与评审结论，并把补充用例的 JSON 实时解析成表格。
 
 配套的后端仓库：[`fake-agent`](../fake-agent/README.md)，Spring Boot 2.7 / WebFlux 多模块服务，默认监听 `8080`。
 
@@ -10,15 +10,15 @@
 
 ### 两个工作区
 
-左侧导航切换 **对话** 与 **用例评审**，右侧顶部按钮在对话页是「新会话」、在评审页是「清空」：通过给视图组件换 `key` 重新挂载来重置全部状态。
+左侧导航切换 **聊天** 与 **用例评审**，右侧顶部按钮在聊天页是「新会话」、在评审页是「清空」：通过给视图组件换 `key` 重新挂载来重置全部状态。
 
-#### 1. 对话
+#### 1. 聊天
 
-- 空状态显示标语 `Fake Agent，Real Talk` 与三条建议 prompt（点击填入输入框）
+- 空状态显示标语 `Fake Agent，Real Mind` 与两个推荐问题（点击填入输入框）
 - 气泡式消息流：用户消息右对齐，助手消息带时间、四角星小头像，复制按钮 hover 才出现
 - `react-markdown` + `remark-gfm` 渲染 Markdown（表格、代码块、标题层级），代码块自动换行
 - 底部是**玻璃浮窗**输入区：半透明底 + `backdrop-filter` 毛玻璃，无顶部分割线，浮在内容流之上；Enter 发送、Shift+Enter 换行，生成中按钮变为停止键
-- **图片对话**：输入区回形针按钮选图、在输入框粘贴截图、或直接把图片拖进对话区，三种方式都可附加一张图片；发送前显示缩略图预览（可移除），用户消息里保留图片缩略图。格式限 jpg/png/webp/gif、单张 ≤5MB，超限会提示。图片只在本次请求携带，不累积进后续对话。
+- **图片聊天**：输入框左下角的「＋」按钮选图、在输入框粘贴截图、或直接把图片拖进聊天区，三种方式都可附加一张图片；发送前显示缩略图预览（可移除），用户消息里保留图片缩略图。格式限 jpg/png/webp/gif、单张 ≤5MB，超限会提示。图片只在本次请求携带，不累积进后续聊天。
 
 #### 2. 用例评审工作台（三栏）
 
@@ -80,7 +80,7 @@ fake-agent-front/
 ```mermaid
 flowchart TD
     APP["App<br/>侧栏 / 顶栏 / view 切换 / resetToken"]
-    CHAT["ChatView<br/>对话消息流 + 玻璃输入浮窗"]
+    CHAT["ChatView<br/>聊天消息流 + 玻璃输入浮窗"]
     REVIEW["ReviewView<br/>三栏工作台 / 两阶段编排"]
     BOARD["SupplementBoard<br/>状态 · 进度条 · 表格 · 分页"]
     SSE["streamChat()<br/>fetch + SSE 解析"]
@@ -176,7 +176,7 @@ npm run preview   # 本地预览构建产物
 
 | 接口 | 请求体 | 用途 |
 | --- | --- | --- |
-| `POST /api/chat/stream` | `{"prompt":"...","image":{"data":"<base64>","mediaType":"image/png"}}` | 普通对话（`image` 可选） |
+| `POST /api/chat/stream` | `{"prompt":"...","image":{"data":"<base64>","mediaType":"image/png"}}` | 普通聊天（`image` 可选） |
 | `POST /api/case-review/stream` | `{"caseContent":"...","requirementContent":"..."}` | 用例评审（需求可选） |
 | `POST /api/case-supplement/stream` | `{"reviewResult":"..."}` | 补充用例 |
 
