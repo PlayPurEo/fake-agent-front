@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { streamChat } from './api/chat';
+import { imageFromClipboard, readImageFile } from './api/image';
 import SupplementBoard from './SupplementBoard';
 
 const VIEWS = {
@@ -64,8 +65,40 @@ function ChatView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState(null);
+  const [attachment, setAttachment] = useState(null);
+  const [dragging, setDragging] = useState(false);
   const abortRef = useRef(null);
   const scrollRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const addImage = async (file) => {
+    if (!file || busy) return;
+    try {
+      setAttachment(await readImageFile(file));
+      setError('');
+    } catch (caught) {
+      setError(caught.message || '图片添加失败');
+    }
+  };
+
+  const handlePaste = (event) => {
+    const file = imageFromClipboard(event);
+    if (file) {
+      event.preventDefault();
+      void addImage(file);
+    }
+  };
+
+  const handleDrop = (event) => {
+    event.preventDefault();
+    setDragging(false);
+    void addImage(event.dataTransfer?.files?.[0]);
+  };
+
+  const handleDragOver = (event) => {
+    event.preventDefault();
+    if (!busy) setDragging(true);
+  };
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -86,18 +119,30 @@ function ChatView() {
 
   const submit = async () => {
     if (busy) return;
-    if (!prompt.trim()) {
-      setError('缺少输入内容');
+    if (!prompt.trim() && !attachment) {
+      setError('请输入内容或添加图片');
       return;
     }
 
     const assistantId = Date.now();
+    const userMessage = {
+      id: assistantId - 1,
+      role: 'user',
+      content: prompt,
+      attachment,
+      time: currentTime(),
+    };
     setMessages((previous) => [
       ...previous,
-      { id: assistantId - 1, role: 'user', content: prompt, time: currentTime() },
+      userMessage,
       { id: assistantId, role: 'assistant', content: '', streaming: true, time: currentTime() },
     ]);
+    const payload = { prompt: prompt.trim() };
+    if (attachment) {
+      payload.image = { data: attachment.base64, mediaType: attachment.mediaType };
+    }
     setPrompt('');
+    setAttachment(null);
     setBusy(true);
     setError('');
 
@@ -107,7 +152,7 @@ function ChatView() {
     try {
       await streamChat(
         '/api/chat/stream',
-        { prompt },
+        payload,
         (token) => {
           setMessages((previous) =>
             previous.map((message) =>
@@ -144,7 +189,14 @@ function ChatView() {
 
   return (
     <>
-      <main className="stage" ref={scrollRef} aria-label="对话内容">
+      <main
+        className={`stage${dragging ? ' is-dragging' : ''}`}
+        ref={scrollRef}
+        aria-label="对话内容"
+        onDragOver={handleDragOver}
+        onDragLeave={() => setDragging(false)}
+        onDrop={handleDrop}
+      >
         <div className={messages.length === 0 ? 'stage-inner is-empty' : 'stage-inner'}>
           {messages.length === 0 ? (
             <div className="empty-state">
@@ -192,7 +244,16 @@ function ChatView() {
                     </div>
                   </>
                 ) : (
-                  <div className="user-text">{message.content}</div>
+                  <>
+                    {message.attachment && (
+                      <img
+                        className="user-image"
+                        src={message.attachment.dataUrl}
+                        alt="用户上传的图片"
+                      />
+                    )}
+                    {message.content && <div className="user-text">{message.content}</div>}
+                  </>
                 )}
               </article>
             ))
@@ -209,12 +270,51 @@ function ChatView() {
                   value={prompt}
                   onChange={(event) => setPrompt(event.target.value)}
                   onKeyDown={handleKeyDown}
+                  onPaste={handlePaste}
                   placeholder="和模型说点什么…"
                   rows={1}
                   readOnly={busy}
                 />
               </label>
             </div>
+
+            <input
+              ref={fileInputRef}
+              className="visually-hidden"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={(event) => {
+                void addImage(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
+            <button
+              className="attach-button"
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={busy}
+              aria-label="添加图片"
+              title="添加图片"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M6.5 11.5l3.2-3.2a1.5 1.5 0 012.1 0l2.7 2.7M4 14.5l4.2-4.2a1.5 1.5 0 012.1 0l4.6 4.6" />
+                <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+              </svg>
+            </button>
+
+            {attachment && (
+              <div className="attachment-preview">
+                <img src={attachment.dataUrl} alt="待发送图片预览" />
+                <button
+                  type="button"
+                  onClick={() => setAttachment(null)}
+                  disabled={busy}
+                  aria-label="移除图片"
+                >
+                  ×
+                </button>
+              </div>
+            )}
 
             {busy ? (
               <button
