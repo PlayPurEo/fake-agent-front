@@ -17,6 +17,17 @@ const SUGGESTIONS = [
   '效率提高了，为什么还是更忙？',
 ];
 
+// 等首 token 时的点缀文案：先是状态短语，再轮换到古诗，避免长时间等待只有一根光标
+const WAITING_LINES = [
+  '正在思考，稍等片刻',
+  '行到水穷处，坐看云起时',
+  '正在组织语言',
+  '山重水复疑无路，柳暗花明又一村',
+  '问渠那得清如许，为有源头活水来',
+  '让思绪再飞一会儿',
+  '千淘万漉虽辛苦，吹尽狂沙始到金',
+];
+
 const PHASE_LABEL = {
   idle: '',
   reviewing: '评审中',
@@ -52,12 +63,157 @@ function SparkMark({ className }) {
   );
 }
 
+function BrandMark({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 36 36" aria-hidden="true">
+      <path fill="currentColor" d="m5 25 10-17h16l-3.4 5.7H18l-2.1 3.6h8.4l-3.2 5.4h-8.4l-3.3 5.7z" />
+      <path fill="var(--accent)" d="m5 25 4.4 3.4 3.3-5.7 3.2-5.4z" />
+    </svg>
+  );
+}
+
+function ConfirmDialog({ title, description, confirmLabel = '删除', busy = false, onCancel, onConfirm }) {
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !busy) onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [busy, onCancel]);
+
+  return (
+    <div className="dialog-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !busy) onCancel();
+    }}>
+      <div className="confirm-dialog" role="alertdialog" aria-modal="true"
+        aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+        <h2 id="confirm-title">{title}</h2>
+        <p id="confirm-desc">{description}</p>
+        <div className="dialog-actions">
+          <button type="button" className="dialog-cancel" onClick={onCancel} disabled={busy}>取消</button>
+          <button type="button" className="dialog-confirm" onClick={onConfirm} disabled={busy}>
+            {busy ? '删除中…' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function currentTime(timestamp = Date.now()) {
   return new Date(timestamp).toLocaleTimeString('zh-CN', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
   });
+}
+
+function WaitingHint() {
+  const [index, setIndex] = useState(0);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    // 稍等再显示，避免回答很快时闪一下
+    const show = window.setTimeout(() => setReady(true), 400);
+    const rotate = window.setInterval(
+      () => setIndex((previous) => (previous + 1) % WAITING_LINES.length),
+      4500,
+    );
+    return () => {
+      window.clearTimeout(show);
+      window.clearInterval(rotate);
+    };
+  }, []);
+
+  if (!ready) return <span className="stream-caret" aria-hidden="true" />;
+  return (
+    <div className="waiting-hint" role="status" aria-label="正在生成回答">
+      <span className="waiting-dots" aria-hidden="true"><i /><i /><i /></span>
+      <span className="waiting-line" key={index} aria-hidden="true">{WAITING_LINES[index]}</span>
+    </div>
+  );
+}
+
+function ActionIcon({ name }) {
+  const common = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.6,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': true,
+  };
+  if (name === 'copy') {
+    return (
+      <svg {...common}>
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </svg>
+    );
+  }
+  if (name === 'like' || name === 'dislike') {
+    const down = name === 'dislike';
+    return (
+      <svg {...common} className={down ? 'icon-flip' : undefined}>
+        <path d="M7 10v10H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h3Z" />
+        <path d="m7 10 4.2-7a2 2 0 0 1 3.7 1.4L14 9h4.5a2.5 2.5 0 0 1 2.4 3.1l-1.6 6A2.5 2.5 0 0 1 16.9 20H7" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+      {name === 'speaking'
+        ? <path d="m17 9 4 6m0-6-4 6" />
+        : <path d="M16.5 8.5a5 5 0 0 1 0 7" />}
+    </svg>
+  );
+}
+
+function MessageActions({ message, copied, speaking, onCopy, onFeedback, onSpeak }) {
+  return (
+    <div className="message-actions">
+      <button
+        type="button"
+        className="action-button"
+        onClick={() => onCopy(message)}
+        aria-label={copied ? '已复制' : '复制回答'}
+        title={copied ? '已复制' : '复制'}
+      >
+        <ActionIcon name="copy" />
+      </button>
+      <button
+        type="button"
+        className={`action-button${message.feedback === 'up' ? ' active' : ''}`}
+        onClick={() => onFeedback(message.id, 'up')}
+        aria-label="赞同"
+        aria-pressed={message.feedback === 'up'}
+        title="赞同"
+      >
+        <ActionIcon name="like" />
+      </button>
+      <button
+        type="button"
+        className={`action-button${message.feedback === 'down' ? ' active' : ''}`}
+        onClick={() => onFeedback(message.id, 'down')}
+        aria-label="不赞同"
+        aria-pressed={message.feedback === 'down'}
+        title="不赞同"
+      >
+        <ActionIcon name="dislike" />
+      </button>
+      <button
+        type="button"
+        className={`action-button${speaking ? ' active' : ''}`}
+        onClick={() => onSpeak(message)}
+        aria-label={speaking ? '停止朗读' : '朗读回答'}
+        title={speaking ? '停止朗读' : '朗读'}
+      >
+        <ActionIcon name={speaking ? 'speaking' : 'speak'} />
+      </button>
+    </div>
+  );
 }
 
 function ChatView({ initialSessionId, onCommitted }) {
@@ -71,6 +227,7 @@ function ChatView({ initialSessionId, onCommitted }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState(null);
+  const [speakingId, setSpeakingId] = useState(null);
   const [attachment, setAttachment] = useState(null);
   const [dragging, setDragging] = useState(false);
   const abortRef = useRef(null);
@@ -92,7 +249,10 @@ function ChatView({ initialSessionId, onCommitted }) {
             const attachment = turn.image && { dataUrl: `data:${turn.image.mediaType};base64,${turn.image.data}` };
             return [
               { id: `user-${index}`, role: 'user', content: turn.prompt, attachment, time },
-              { id: `assistant-${index}`, role: 'assistant', content: turn.answer, time },
+              {
+                id: `assistant-${index}`, role: 'assistant', content: turn.answer, time,
+                seconds: turn.durationSeconds, outcome: 'done',
+              },
             ];
           }));
         })
@@ -102,6 +262,7 @@ function ChatView({ initialSessionId, onCommitted }) {
     return () => {
       controller.abort();
       abortRef.current?.abort();
+      window.speechSynthesis?.cancel();
     };
   }, [openedId, reload]);
 
@@ -151,6 +312,27 @@ function ChatView({ initialSessionId, onCommitted }) {
     }
   };
 
+  const giveFeedback = (id, value) => {
+    setMessages((previous) => previous.map((message) =>
+      message.id === id
+        ? { ...message, feedback: message.feedback === value ? null : value }
+        : message));
+  };
+
+  const speakAnswer = (message) => {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    if (speakingId === message.id) {
+      setSpeakingId(null);
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(message.content.replace(/[#*`>]/g, ''));
+    utterance.lang = 'zh-CN';
+    utterance.onend = () => setSpeakingId(null);
+    window.speechSynthesis.speak(utterance);
+    setSpeakingId(message.id);
+  };
+
   const submit = async () => {
     if (busy || loading || loadError || abortRef.current) return;
     if (!prompt.trim() && !attachment) {
@@ -159,6 +341,7 @@ function ChatView({ initialSessionId, onCommitted }) {
     }
 
     const assistantId = Date.now();
+    let failed = false;
     const userMessage = {
       id: assistantId - 1,
       role: 'user',
@@ -202,12 +385,17 @@ function ChatView({ initialSessionId, onCommitted }) {
       if (!controller.signal.aborted) onCommitted(sessionRef.current);
     } catch (caught) {
       if (caught.name !== 'AbortError') {
+        failed = true;
         setError(caught.message || '请求失败');
       }
     } finally {
+      const seconds = Math.max(1, Math.round((Date.now() - assistantId) / 1000));
+      const outcome = failed ? 'error' : controller.signal.aborted ? 'stopped' : 'done';
       setMessages((previous) =>
         previous.map((message) =>
-          message.id === assistantId ? { ...message, streaming: false } : message,
+          message.id === assistantId
+            ? { ...message, streaming: false, seconds, outcome }
+            : message,
         ),
       );
       setBusy(false);
@@ -348,25 +536,40 @@ function ChatView({ initialSessionId, onCommitted }) {
                   <>
                     <div className="message-head">
                       <span className="message-avatar" aria-hidden="true">
-                        <SparkMark />
+                        <BrandMark />
                       </span>
-                      <time>{message.time}</time>
-                      {message.content && !message.streaming && (
-                        <button
-                          className="copy-button"
-                          type="button"
-                          onClick={() => void copyMessage(message)}
-                        >
-                          {copiedId === message.id ? '已复制' : '复制'}
-                        </button>
-                      )}
+                      <div className="message-title">
+                        <span className="message-author">Fake Agent</span>
+                        <time>{message.time}</time>
+                      </div>
                     </div>
+                    <span className="message-status">
+                      {message.streaming
+                        ? '生成中'
+                        : message.outcome === 'stopped'
+                          ? '已停止'
+                          : message.outcome === 'error'
+                            ? '失败'
+                            : message.seconds ? `已完成 ${message.seconds}s` : '已完成'}
+                    </span>
                     <div className="markdown-body">
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>
                         {message.content}
                       </ReactMarkdown>
-                      {message.streaming && <span className="stream-caret" aria-hidden="true" />}
+                      {message.streaming && (message.content
+                        ? <span className="stream-caret" aria-hidden="true" />
+                        : <WaitingHint />)}
                     </div>
+                    {!message.streaming && message.content && (
+                      <MessageActions
+                        message={message}
+                        copied={copiedId === message.id}
+                        speaking={speakingId === message.id}
+                        onCopy={copyMessage}
+                        onFeedback={giveFeedback}
+                        onSpeak={speakAnswer}
+                      />
+                    )}
                   </>
                 ) : (
                   <>
@@ -617,6 +820,29 @@ export default function App() {
     refreshCatalog();
   };
 
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const deleteChat = async () => {
+    if (!pendingDelete) return;
+    const id = pendingDelete.sessionId;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/chat/sessions/${id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error(`删除失败（HTTP ${response.status}）`);
+      if (sessionId === id) {
+        remember(null);
+        setResetToken(token => token + 1);
+      }
+      setPendingDelete(null);
+      refreshCatalog();
+    } catch (error) {
+      window.alert(error.message || '删除会话失败');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const config = VIEWS[view];
   const resetLabel = view === 'chat' ? '新会话' : '清空';
 
@@ -624,10 +850,7 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <svg className="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
-            <path fill="currentColor" d="m5 25 10-17h16l-3.4 5.7H18l-2.1 3.6h8.4l-3.2 5.4h-8.4l-3.3 5.7z" />
-            <path fill="var(--accent)" d="m5 25 4.4 3.4 3.3-5.7 3.2-5.4z" />
-          </svg>
+          <BrandMark className="brand-mark" />
           <span className="brand-name">Fake Agent</span>
         </div>
 
@@ -652,9 +875,20 @@ export default function App() {
             <h2>最近对话</h2>
             <div className="history-list">
               {sessions.map(item => (
-                <button key={item.sessionId} type="button" title={item.title}
-                  aria-current={view === 'chat' && sessionId === item.sessionId ? 'page' : undefined}
-                  onClick={() => openChat(item.sessionId)}>{item.title}</button>
+                <div key={item.sessionId}
+                  className={`history-item${view === 'chat' && sessionId === item.sessionId ? ' selected' : ''}`}>
+                  <button type="button" className="history-open" title={item.title}
+                    aria-current={view === 'chat' && sessionId === item.sessionId ? 'page' : undefined}
+                    onClick={() => openChat(item.sessionId)}>{item.title}</button>
+                  <button type="button" className="history-delete" title="删除会话"
+                    aria-label={`删除会话：${item.title}`}
+                    onClick={() => setPendingDelete(item)}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+                      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13" />
+                    </svg>
+                  </button>
+                </div>
               ))}
             </div>
             <label className="compact-history">最近对话
@@ -694,6 +928,16 @@ export default function App() {
           <ReviewView key={`review-${resetToken}`} />
         )}
       </section>
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="永久删除该会话？"
+          description={`「${pendingDelete.title}」将从列表中移除，且无法恢复。`}
+          busy={deleting}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => void deleteChat()}
+        />
+      )}
     </div>
   );
 }

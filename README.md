@@ -12,10 +12,12 @@
 
 ### 聊天
 
-侧栏按最近更新时间列出全部历史会话，点击标题即可恢复并续聊；窄屏通过「最近对话」下拉选择。当前会话 ID 存在标签页的 `sessionStorage`，刷新后从后端读回正文；新会话在第一轮成功落盘后才出现在列表中。
+侧栏按最近更新时间列出全部历史会话，点击标题即可恢复并续聊；每个会话项 hover 时出现删除按钮，点击弹出自定义确认弹窗（`ConfirmDialog`，参考成熟工具样式），确认后调用 `DELETE /api/chat/sessions/{id}`（删的是当前会话则清空视图），窄屏通过「最近对话」下拉选择。当前会话 ID 存在标签页的 `sessionStorage`，刷新后从后端读回正文；新会话在第一轮成功落盘后才出现在列表中。
 
 - 空状态显示标语 `Fake Agent, Real Mind` 与两个推荐问题（点击填入输入框）
 - 气泡式消息流：用户消息右对齐，助手消息带时间、四角星小头像，复制按钮 hover 才出现
+- 等首 token 时显示轮换的状态短语与古诗点缀（`WaitingHint`，纯展示、不进消息内容），首个分片到达即切回正文光标
+- 助手消息头显示品牌名「Fake Agent」与时间，下方是与正文对齐的生成状态/耗时（`已完成 12s`）；耗时由后端随会话持久化，切走再回来仍显示。完成后下方是复制、赞同/不赞同、朗读操作（赞踩为前端本地状态，朗读用浏览器 `speechSynthesis`）
 - `react-markdown` + `remark-gfm` 渲染 Markdown（表格、代码块、标题层级），代码块自动换行
 - 底部是**玻璃浮窗**输入区：半透明底 + `backdrop-filter` 毛玻璃，无顶部分割线，浮在内容流之上；Enter 发送、Shift+Enter 换行，生成中按钮变为停止键
 - **图片聊天**：输入框左下角的「＋」按钮选图、在输入框粘贴截图、或直接把图片拖进聊天区，三种方式都可附加一张图片；发送前显示缩略图预览（可移除），用户消息里保留图片缩略图。格式限 jpg/png/webp/gif、单张 ≤5MB，超限会提示。图片只在本次请求携带，不累积进后续聊天
@@ -141,6 +143,7 @@ npm run preview   # 本地预览构建产物
 | `POST /api/chat/stream` | `{"sessionId":"<UUID>","prompt":"...","image":{"data":"<base64>","mediaType":"image/png"}}` | 聊天；`sessionId` 由前端生成，带上是多轮、省略为单轮 |
 | `GET /api/chat/sessions` | — | 会话列表（ID / 标题 / 更新时间） |
 | `GET /api/chat/sessions/{id}` | — | 恢复某会话的 `turns`（含图片） |
+| `DELETE /api/chat/sessions/{id}` | — | 删除会话（生成中返回 409） |
 
 `POST` 返回 `text/event-stream`（`message` / `reasoning` / `done`），前端只消费 `message`；两个 GET 返回 JSON。接口细节与 curl 示例见[后端 README](../fake-agent/README.md#api-文档)；另有两个用例评审接口，见文末附录。
 
