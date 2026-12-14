@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { streamChat } from './api/chat';
+import { me, logout, changePassword, setUnauthorizedHandler } from './api/auth';
 import { imageFromClipboard, readImageFile } from './api/image';
+import AuthView from './AuthView';
 import SupplementBoard from './SupplementBoard';
 
 const VIEWS = {
@@ -95,6 +97,64 @@ function ConfirmDialog({ title, description, confirmLabel = '删除', busy = fal
             {busy ? '删除中…' : confirmLabel}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PasswordDialog({ busy, onCancel, onConfirm }) {
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !busy) onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [busy, onCancel]);
+
+  const submit = (event) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!oldPassword || !newPassword) {
+      setError('请填写旧密码和新密码');
+      return;
+    }
+    if (newPassword !== confirm) {
+      setError('两次输入的新密码不一致');
+      return;
+    }
+    setError('');
+    onConfirm({ oldPassword, newPassword });
+  };
+
+  return (
+    <div className="dialog-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !busy) onCancel();
+    }}>
+      <div className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="password-title">
+        <h2 id="password-title">修改密码</h2>
+        <form className="password-form" onSubmit={submit}>
+          <label htmlFor="password-old">旧密码</label>
+          <input id="password-old" type="password" autoComplete="current-password"
+            value={oldPassword} onChange={(event) => setOldPassword(event.target.value)} disabled={busy} />
+          <label htmlFor="password-new">新密码</label>
+          <input id="password-new" type="password" autoComplete="new-password"
+            value={newPassword} onChange={(event) => setNewPassword(event.target.value)} disabled={busy} />
+          <label htmlFor="password-confirm">确认新密码</label>
+          <input id="password-confirm" type="password" autoComplete="new-password"
+            value={confirm} onChange={(event) => setConfirm(event.target.value)} disabled={busy} />
+          {error && <div className="auth-error" role="alert">{error}</div>}
+          <div className="dialog-actions">
+            <button type="button" className="dialog-cancel" onClick={onCancel} disabled={busy}>取消</button>
+            <button type="submit" className="dialog-submit" disabled={busy}>
+              {busy ? '修改中…' : '确认修改'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
@@ -779,6 +839,11 @@ export default function App() {
   const [view, setView] = useState('chat');
   const [resetToken, setResetToken] = useState(0);
 
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+
   const [sessionId, setSessionId] = useState(() => sessionStorage.getItem('fake-agent.chat'));
   const [sessions, setSessions] = useState([]);
   const [catalogError, setCatalogError] = useState(false);
@@ -786,6 +851,20 @@ export default function App() {
   const refreshCatalog = useCallback(() => setCatalogVersion(value => value + 1), []);
 
   useEffect(() => {
+    setUnauthorizedHandler(() => setUser(null));
+    let active = true;
+    me()
+      .then((current) => { if (active) setUser(current); })
+      .catch(() => { if (active) setUser(null); })
+      .finally(() => { if (active) setAuthReady(true); });
+    return () => {
+      active = false;
+      setUnauthorizedHandler(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
     const controller = new AbortController();
     fetch('/api/chat/sessions', { signal: controller.signal })
       .then(async (response) => {
@@ -798,7 +877,7 @@ export default function App() {
       })
       .catch(() => { if (!controller.signal.aborted) setCatalogError(true); });
     return () => controller.abort();
-  }, [catalogVersion]);
+  }, [user, catalogVersion]);
 
   useEffect(() => {
     window.addEventListener('focus', refreshCatalog);
@@ -842,6 +921,34 @@ export default function App() {
       setDeleting(false);
     }
   };
+
+  const signOut = async () => {
+    try {
+      await logout();
+    } catch (error) {
+      window.alert(error.message || '退出登录失败');
+    }
+    remember(null);
+    setSessions([]);
+    setCatalogError(false);
+    setUser(null);
+  };
+
+  const submitPassword = async ({ oldPassword, newPassword }) => {
+    setPasswordBusy(true);
+    try {
+      await changePassword(oldPassword, newPassword);
+      setPasswordOpen(false);
+      window.alert('密码已修改');
+    } catch (error) {
+      window.alert(error.status === 400 ? '旧密码错误' : error.message || '修改密码失败');
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
+
+  if (!authReady) return <div className="auth-page" aria-live="polite">正在加载…</div>;
+  if (!user) return <AuthView onAuthenticated={setUser} />;
 
   const config = VIEWS[view];
   const resetLabel = view === 'chat' ? '新会话' : '清空';
@@ -900,6 +1007,11 @@ export default function App() {
           </section>
         )}
         {catalogError && <button className="history-retry" onClick={refreshCatalog}>重试读取历史</button>}
+        <div className="sidebar-account">
+          <span className="account-name" title={user.username}>{user.username}</span>
+          <button type="button" onClick={() => setPasswordOpen(true)}>修改密码</button>
+          <button type="button" onClick={() => void signOut()}>退出登录</button>
+        </div>
       </aside>
 
       <section className="main-shell" aria-label={config.label}>
@@ -928,6 +1040,14 @@ export default function App() {
           <ReviewView key={`review-${resetToken}`} />
         )}
       </section>
+
+      {passwordOpen && (
+        <PasswordDialog
+          busy={passwordBusy}
+          onCancel={() => setPasswordOpen(false)}
+          onConfirm={(passwords) => void submitPassword(passwords)}
+        />
+      )}
 
       {pendingDelete && (
         <ConfirmDialog

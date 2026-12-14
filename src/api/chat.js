@@ -1,3 +1,5 @@
+import { notifyUnauthorized } from './auth';
+
 /**
  * 调用后端 SSE 接口，只把正式回答（message 事件）逐块回调。
  *
@@ -13,6 +15,7 @@ export async function streamChat(endpoint, payload, onToken, signal) {
   });
 
   if (!response.ok) {
+    if (response.status === 401) notifyUnauthorized();
     throw new Error(`请求失败：HTTP ${response.status}`);
   }
   if (!response.body) {

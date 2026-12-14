@@ -1825,3 +1825,160 @@ button:focus-visible {
 }
 
 .dialog-confirm:hover:not(:disabled) { filter: brightness(0.94); }
+
+.dialog-submit {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.dialog-submit:hover:not(:disabled) { filter: brightness(0.94); }
+
+/* ---------- auth ---------- */
+
+.auth-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--accent-soft);
+}
+
+.auth-card {
+  width: min(380px, 100%);
+  padding: 2rem 1.8rem 1.6rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-glass);
+}
+
+.auth-form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.auth-form h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  text-align: center;
+}
+
+.auth-subtitle {
+  margin: 0 0 0.7rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.auth-form label,
+.password-form label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.auth-form input,
+.password-form input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.auth-form input:focus-visible,
+.password-form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.auth-submit {
+  margin-top: 0.5rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.auth-switch {
+  padding: 0.35rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.auth-form button:disabled,
+.password-form button:disabled { opacity: 0.6; cursor: default; }
+
+.auth-error {
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.78rem;
+}
+
+.sidebar-account {
+  margin-top: auto;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.9rem 0.4rem 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.account-name {
+  display: block;
+  padding: 0 0.45rem 0.35rem;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-account button {
+  padding: 0.4rem 0.45rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-account button:hover {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.password-form {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.password-form .dialog-actions { margin-top: 0.9rem; }
+
+@media (max-width: 900px) {
+  .sidebar-account { padding-inline: 0; }
+  .account-name,
+  .sidebar-account button {
+    font-size: 0.6875rem;
+    text-align: center;
+    padding-inline: 0;
+  }
+}
