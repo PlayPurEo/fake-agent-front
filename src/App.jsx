@@ -160,6 +160,83 @@ function PasswordDialog({ busy, onCancel, onConfirm }) {
   );
 }
 
+/** 取账号名的首个字符作为默认头像：英文取首字母大写，中文取首个字。 */
+function accountInitial(name) {
+  const first = Array.from((name || '').trim())[0];
+  return first ? first.toLocaleUpperCase() : '?';
+}
+
+/** 由账号名派生稳定的头像配色，保证同一账号每次登录颜色一致。 */
+function avatarTone(name) {
+  let hash = 0;
+  for (const char of name || '') hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  return `tone-${hash % 5}`;
+}
+
+function AccountMenu({ user, onChangePassword, onSignOut }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event) => {
+      if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const run = (action) => {
+    setOpen(false);
+    action();
+  };
+
+  return (
+    <div className="sidebar-account" ref={rootRef}>
+      {open && (
+        <div className="account-menu" role="menu" aria-label="账号操作">
+          <button type="button" role="menuitem" onClick={() => run(onChangePassword)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+              <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+            </svg>
+            修改密码
+          </button>
+          <button type="button" role="menuitem" className="danger" onClick={() => run(onSignOut)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M14 5h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4M10 12h9M15.5 8.5 19 12l-3.5 3.5" />
+            </svg>
+            退出登录
+          </button>
+        </div>
+      )}
+      <div className="account-trigger">
+        <span className={`account-avatar ${avatarTone(user.username)}`} aria-hidden="true">
+          {accountInitial(user.username)}
+        </span>
+        <span className="account-name" title={user.username}>{user.username}</span>
+        <button type="button" className="account-more-button" aria-label="账号操作"
+          aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+          <svg className="account-more" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.7" />
+            <circle cx="12" cy="12" r="1.7" />
+            <circle cx="19" cy="12" r="1.7" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function currentTime(timestamp = Date.now()) {
   return new Date(timestamp).toLocaleTimeString('zh-CN', {
     hour: '2-digit',
@@ -838,6 +915,7 @@ function ReviewView() {
 export default function App() {
   const [view, setView] = useState('chat');
   const [resetToken, setResetToken] = useState(0);
+  const [historyCollapsed, setHistoryCollapsed] = useState(false);
 
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -846,7 +924,6 @@ export default function App() {
 
   const [sessionId, setSessionId] = useState(() => sessionStorage.getItem('fake-agent.chat'));
   const [sessions, setSessions] = useState([]);
-  const [catalogError, setCatalogError] = useState(false);
   const [catalogVersion, setCatalogVersion] = useState(0);
   const refreshCatalog = useCallback(() => setCatalogVersion(value => value + 1), []);
 
@@ -870,12 +947,9 @@ export default function App() {
       .then(async (response) => {
         if (!response.ok) throw new Error('读取列表失败');
         const items = await response.json();
-        if (!controller.signal.aborted) {
-          setSessions(items);
-          setCatalogError(false);
-        }
+        if (!controller.signal.aborted) setSessions(items);
       })
-      .catch(() => { if (!controller.signal.aborted) setCatalogError(true); });
+      .catch(() => {});
     return () => controller.abort();
   }, [user, catalogVersion]);
 
@@ -930,7 +1004,6 @@ export default function App() {
     }
     remember(null);
     setSessions([]);
-    setCatalogError(false);
     setUser(null);
   };
 
@@ -979,8 +1052,18 @@ export default function App() {
         </nav>
         {sessions.length > 0 && (
           <section className="chat-history" aria-label="最近对话">
-            <h2>最近对话</h2>
-            <div className="history-list">
+            <button type="button" className="history-toggle"
+              aria-expanded={!historyCollapsed}
+              aria-controls="history-list"
+              onClick={() => setHistoryCollapsed(value => !value)}>
+              <span>最近对话</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            {!historyCollapsed && (
+            <div className="history-list" id="history-list">
               {sessions.map(item => (
                 <div key={item.sessionId}
                   className={`history-item${view === 'chat' && sessionId === item.sessionId ? ' selected' : ''}`}>
@@ -998,6 +1081,7 @@ export default function App() {
                 </div>
               ))}
             </div>
+            )}
             <label className="compact-history">最近对话
               <select aria-label="选择最近对话" value="" onChange={event => openChat(event.target.value)}>
                 <option disabled value="">选择最近对话</option>
@@ -1006,12 +1090,9 @@ export default function App() {
             </label>
           </section>
         )}
-        {catalogError && <button className="history-retry" onClick={refreshCatalog}>重试读取历史</button>}
-        <div className="sidebar-account">
-          <span className="account-name" title={user.username}>{user.username}</span>
-          <button type="button" onClick={() => setPasswordOpen(true)}>修改密码</button>
-          <button type="button" onClick={() => void signOut()}>退出登录</button>
-        </div>
+        <AccountMenu user={user}
+          onChangePassword={() => setPasswordOpen(true)}
+          onSignOut={() => void signOut()} />
       </aside>
 
       <section className="main-shell" aria-label={config.label}>

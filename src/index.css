@@ -168,14 +168,44 @@ button:focus-visible {
   flex-direction: column;
   min-height: 0;
   margin-top: 1.2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line-soft);
 }
-.chat-history h2 {
-  margin: 0 0 0.4rem 0.8rem;
+.history-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
   color: var(--faint);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease-out, color 160ms ease-out;
 }
-.history-list { overflow-y: auto; scrollbar-width: thin; }
+.history-toggle:hover,
+.history-toggle:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+.history-toggle svg {
+  width: 1rem;
+  height: 1rem;
+  opacity: 0;
+  transition: transform 180ms ease-out, opacity 160ms ease-out;
+}
+.history-toggle:hover svg,
+.history-toggle:focus-visible svg { opacity: 1; }
+.history-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.history-list {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin-top: 0.5rem;
+}
 .history-item {
   display: flex;
   align-items: center;
@@ -183,7 +213,7 @@ button:focus-visible {
 }
 .history-item:hover,
 .history-item.selected { background: var(--accent-soft); }
-.history-open, .history-retry {
+.history-open {
   display: block;
   flex: 1;
   min-width: 0;
@@ -224,10 +254,9 @@ button:focus-visible {
 .history-delete:focus-visible { opacity: 1; }
 .history-delete:hover { color: var(--danger); background: var(--danger-soft); }
 .history-delete svg { width: 0.95rem; height: 0.95rem; }
-.history-retry { width: 100%; }
 .compact-history { display: none; }
 @media (max-width: 900px) {
-  .chat-history h2, .history-list { display: none; }
+  .history-toggle, .history-list { display: none; }
   .compact-history {
     display: block;
     position: relative;
@@ -1931,16 +1960,42 @@ button:focus-visible {
 }
 
 .sidebar-account {
+  position: relative;
   margin-top: auto;
-  display: grid;
-  gap: 0.2rem;
   padding: 0.9rem 0.4rem 0;
   border-top: 1px solid var(--line-soft);
 }
 
+.account-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.35rem 0.4rem;
+}
+
+.account-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1;
+  user-select: none;
+}
+
+.account-avatar.tone-0 { background: #e6f0f8; color: #315d7e; }
+.account-avatar.tone-1 { background: #f3ebf7; color: #74508c; }
+.account-avatar.tone-2 { background: #e9f3ec; color: #3d7351; }
+.account-avatar.tone-3 { background: #faf0e4; color: #94652d; }
+.account-avatar.tone-4 { background: #f7ecec; color: #965757; }
+
 .account-name {
-  display: block;
-  padding: 0 0.45rem 0.35rem;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   color: var(--ink);
   font-size: 0.875rem;
@@ -1949,21 +2004,69 @@ button:focus-visible {
   white-space: nowrap;
 }
 
-.sidebar-account button {
-  padding: 0.4rem 0.45rem;
+.account-more-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  transition: background 160ms ease-out, color 160ms ease-out;
+}
+
+.account-more-button:hover,
+.account-more-button[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.account-more { width: 1.1rem; height: 1.1rem; }
+
+.account-menu {
+  position: absolute;
+  z-index: 20;
+  left: 0.4rem;
+  right: 0.4rem;
+  bottom: calc(100% + 0.5rem);
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.22);
+  animation: account-menu-in 140ms ease-out;
+}
+
+@keyframes account-menu-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+
+.account-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.55rem;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink);
   font-size: 0.8125rem;
   text-align: left;
   cursor: pointer;
 }
 
-.sidebar-account button:hover {
-  background: var(--accent-soft);
-  color: var(--accent-deep);
-}
+.account-menu button:hover { background: var(--accent-soft); color: var(--accent-deep); }
+.account-menu button.danger { color: var(--danger); }
+.account-menu button.danger:hover { background: var(--danger-soft); }
+.account-menu svg { flex: none; width: 0.95rem; height: 0.95rem; }
 
 .password-form {
   display: grid;
@@ -1975,10 +2078,13 @@ button:focus-visible {
 
 @media (max-width: 900px) {
   .sidebar-account { padding-inline: 0; }
-  .account-name,
-  .sidebar-account button {
-    font-size: 0.6875rem;
-    text-align: center;
-    padding-inline: 0;
+  .account-trigger { justify-content: center; gap: 0.1rem; padding-inline: 0; }
+  .account-name { display: none; }
+  .account-more-button { width: 1.4rem; height: 1.4rem; margin-left: 0; }
+  .account-more { width: 1rem; height: 1rem; }
+  .account-menu {
+    left: 0;
+    right: auto;
+    width: 160px;
   }
 }
